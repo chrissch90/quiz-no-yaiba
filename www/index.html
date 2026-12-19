@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#10172a">
+<title>Quiz no Yaiba</title>
+<meta name="claude:search" content="Ein inoffizielles Demon-Slayer-Fanquiz auf Deutsch im Stil eines nächtlichen japanischen Dojos mit Mond, Glyzinien und Goldakzenten. Man gestaltet eine eigene Figur, wandert über eine Weltkarte, beantwortet fünf Fragen pro Runde mit je 15 Sekunden Zeit, spielt Kategorien, eine Tagesmission oder ein Duell gegen den Computer und sammelt XP, Ränge, Abzeichen und Mondmünzen für einen Laden mit Ausrüstung. Quiz-App, Anime-Quiz, Wissensspiel.">
+<meta name="description" content="Dein Anime-Fanquiz im Mondschein. Trainiere dein Wissen und werde zum Quiz-Hashira.">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Quiz no Yaiba">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+<aside class="sidebar">
+  <button class="brand" data-nav="home" aria-label="Startseite"><span class="brand-mark">月</span><span><b>QUIZ NO YAIBA</b><small>DÄMONENJÄGER-QUIZ</small></span></button>
+  <div class="nav-caption">DEINE MISSIONEN</div>
+  <nav class="nav-list" aria-label="Hauptnavigation">
+   <button data-nav="home" class="nav active"><span class="nav-icon">⌂</span> Übersicht</button>
+   <button data-nav="map" class="nav"><span class="nav-icon">道</span> Weltkarte</button>
+   <button data-nav="categories" class="nav"><span class="nav-icon">▦</span> Quiz-Kategorien</button>
+   <button data-nav="duel" class="nav"><span class="nav-icon">⚔</span> Quiz-Duell</button>
+   <button data-nav="shop" class="nav"><span class="nav-icon">店</span> Mondladen</button>
+   <button data-nav="wheel" class="nav"><span class="nav-icon">☸</span> Glücksrad</button>
+   <button data-nav="arena" class="nav"><span class="nav-icon">闘</span> Online-Arena</button>
+   <button data-nav="achievements" class="nav"><span class="nav-icon">✦</span> Erfolge</button>
+   <button data-nav="profile" class="nav"><span class="nav-icon">◉</span> Mein Profil</button>
+  </nav>
+  <div class="side-bottom"><div class="side-moon">☽</div><div>Jede Antwort macht dich stärker.</div><small>Inoffizielles Fanquiz</small></div>
+</aside>
+<main class="main">
+ <header class="topbar"><button class="mobile-brand brand" data-nav="home"><span class="brand-mark">月</span><span><b>QUIZ NO YAIBA</b><small>DÄMONENJÄGER-QUIZ</small></span></button><div class="top-greeting"><span class="eyebrow">DAS DÄMONENJÄGERKORPS</span><strong id="headerName">Willkommen, Spieler!</strong></div><div class="top-stats"><button class="sound-toggle" id="soundToggle" aria-label="Musik und Töne einschalten" aria-pressed="false" title="Musik und Töne einschalten"><span aria-hidden="true">♪</span><span class="sound-label">Ton starten</span></button><button class="stat-pill coin-pill" data-nav="shop" title="Mondmünzen – zum Mondladen" aria-label="Mondmünzen, zum Mondladen"><span class="coin" aria-hidden="true">月</span> <b id="headerCoins">0</b></button><span class="stat-pill xp-pill" title="Erfahrungspunkte"><span class="stat-icon">✧</span> <b id="headerXp">0</b> <span>XP</span></span><button class="avatar" data-nav="profile" aria-label="Mein Profil">月</button></div></header>
+ <div id="view" aria-live="polite"></div>
+ <footer>Version 1.0.0 · Inoffizielles, nicht kommerzielles Fanquiz · Keine Verbindung zu den Rechteinhabern von Demon Slayer. <a href="https://demonslayer-anime.com/hta/character/" target="_blank" rel="noopener">Fragenquellen: Charaktere</a> · <a href="https://demonslayer-anime.com/mugentrain/character/" target="_blank" rel="noopener">Mugen Train</a></footer>
+</main>
+<nav class="mobile-nav" aria-label="Mobile Navigation">
+<button data-nav="home" class="active"><span>⌂</span>Start</button>
+<button data-nav="map"><span>道</span>Karte</button>
+<button data-nav="categories"><span>▦</span>Quiz</button>
+<button data-nav="duel"><span>⚔</span>Duell</button>
+<button data-nav="shop"><span>店</span>Laden</button>
+<button data-nav="achievements"><span>✦</span>Erfolge</button>
+<button data-nav="profile"><span>◉</span>Profil</button>
+</nav>
+</div>
+<script src="sound.js"></script>
+<script src="questions.js"></script>
+<script src="app.js"></script>
+<script>
+/* Offline-Speicher nur auf der echten App-Adresse (Netlify / Android-App) */
+(function(){
+  if(!('serviceWorker' in navigator)||!/\.netlify\.app$/.test(location.hostname))return;
+  const had=Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&typeof toast==='function')toast('✦ Neue Version geladen!')});
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,621 @@
+'use strict';
+const categories=[
+ {id:'characters',name:'Charakterwissen',sub:'Die Reisegefährten',icon:'人',accent:'#78e6c6',border:'#3d8d85',glow:'#24756b66'},
+ {id:'breath',name:'Atemtechniken',sub:'Die Kraft der Elemente',icon:'水',accent:'#93d4ff',border:'#4b81ae',glow:'#335fb466'},
+ {id:'hashira',name:'Die Säulen',sub:'Die Elite des Korps',icon:'炎',accent:'#ffd195',border:'#a97941',glow:'#94612f66'},
+ {id:'demons',name:'Die Dämonen',sub:'Geheimnisse der Nacht',icon:'月',accent:'#f2a0bf',border:'#9b526d',glow:'#9e405766'},
+ {id:'story',name:'Die Geschichte',sub:'Abenteuer & Missionen',icon:'花',accent:'#d7b3ff',border:'#8063ad',glow:'#68469a66'},
+ {id:'details',name:'Die Welt',sub:'Kleine Details & Wissen',icon:'鳥',accent:'#c9df8b',border:'#697e4f',glow:'#566a3266'}
+];
+const data=(window.QUESTIONS||[]).map((v,id)=>({id,cat:v[0],q:v[1],correct:v[2],choices:v.slice(2,6),info:v[6]}));
+const view=document.querySelector('#view');
+let progress;
+try{progress=JSON.parse(localStorage.getItem('quiz-no-yaiba-v1'))}catch{}
+if(!progress||typeof progress!=='object')progress={name:'Spieler',xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};
+progress={name:'Spieler',xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:'',...progress};
+if(progress.xpScale!==2){progress.xp=Math.round((progress.xp||0)/2);progress.xpScale=2}
+let page='home',active=null,tick=null,autoNext=null;
+const AUTO_NEXT_MS=1200;
+const QUESTION_SECONDS=15;
+const sound=window.QuizSound;
+const ranks=[
+ {min:0,name:'Mond-Anwärter',icon:'☽',place:'Dorf am Mondhang',scene:'village'},
+ {min:300,name:'Glyzinien-Schüler',icon:'花',place:'Glyzinienhain',scene:'wisteria'},
+ {min:800,name:'Laternen-Träger',icon:'灯',place:'Laternenpfad',scene:'lantern'},
+ {min:1500,name:'Nebel-Wächter',icon:'霧',place:'Nebelwald',scene:'fog'},
+ {min:2400,name:'Fluss-Läufer',icon:'水',place:'Silberfluss',scene:'river'},
+ {min:3400,name:'Kranich-Krieger',icon:'鶴',place:'Kranichsee',scene:'lake'},
+ {min:4500,name:'Sternen-Jäger',icon:'✦',place:'Sternenfeld',scene:'stars'},
+ {min:5800,name:'Donner-Klinge',icon:'雷',place:'Donnerpass',scene:'mountain'},
+ {min:7200,name:'Flammen-Hüter',icon:'炎',place:'Glutschlucht',scene:'fire'},
+ {min:8700,name:'Mond-Meister',icon:'月',place:'Mondterrasse',scene:'moon'},
+ {min:10300,name:'Säulen-Anwärter',icon:'柱',place:'Halle der Säulen',scene:'pillar'},
+ {min:12000,name:'Quiz-Hashira',icon:'♛',place:'Gipfeltempel',scene:'temple'}
+];
+function rankIndex(){let i=0;ranks.forEach((x,k)=>{if(progress.xp>=x.min)i=k});return i}
+function rankPct(i){const r=ranks[i],n=ranks[i+1];return n?Math.max(0,Math.min(1,(progress.xp-r.min)/(n.min-r.min))):1}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>{try{localStorage.setItem('quiz-no-yaiba-v1',JSON.stringify(progress))}catch{} updateHeader()};
+function updateHeader(){const av=document.querySelector('.topbar .avatar');if(av)av.innerHTML=avatarSVG(progress.avatar,{view:'33 16 54 54',w:44,h:44,label:'Mein Profil'});document.getElementById('headerName').textContent='Willkommen, '+progress.name+'!';document.getElementById('headerXp').textContent=progress.xp;const hc=document.getElementById('headerCoins');if(hc)hc.textContent=progress.coins??0}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function cat(id){return categories.find(c=>c.id===id)}
+function today(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
+function rankCard(){const r=[...ranks].reverse().find(x=>progress.xp>=x.min)||ranks[0],next=ranks[ranks.indexOf(r)+1],pct=next?Math.max(0,Math.min(100,(progress.xp-r.min)/(next.min-r.min)*100)):100;return `<article class="card rank-card"><div class="rank-head"><span class="rank-medal">${r.icon}</span><div><h3>${r.name}</h3><small>Dein aktueller Rang</small></div></div><div class="progress" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><div class="progress-label"><span>${progress.xp} XP</span><span>${next?(next.min-progress.xp)+' XP bis '+next.name:'Höchster Rang'}</span></div><button class="map-link" data-nav="map"><span aria-hidden="true">道</span> Weiter auf der Weltkarte</button><div class="mini-stats"><div><b>${progress.rounds}</b><small>Quizrunden</small></div><div><b>${progress.wins}</b><small>Duellsiege</small></div></div></article>`}
+function categoryCard(c){return `<button class="category-card" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}" data-category="${c.id}"><span class="category-symbol" aria-hidden="true">${c.icon}</span><b>${c.name}</b><small>${c.sub}</small></button>`}
+function home(){return `<section class="hero"><div class="hero-copy"><div class="hero-kicker">Willkommen im Dojo</div><h1>Dein Wissen.<span>Deine Stärke.</span></h1><p>Teste dein Demon-Slayer-Wissen. 15 Sekunden pro Frage – steige zum Quiz-Hashira auf.</p><button class="primary" data-start="mixed">▶ &nbsp; Quiz starten</button></div><div class="hero-seal" aria-hidden="true"><span>月</span><small>訓練 · DOJO</small></div></section><div class="dashboard-grid"><section><div class="section-heading"><h2>Dein nächstes Training</h2><button data-nav="categories">Alle Kategorien</button></div><div class="category-grid">${categories.map(categoryCard).join('')}</div></section><section class="stack"><div class="section-heading"><h2>Herausforderungen</h2></div><article class="card duel-card"><div class="label-chip">1 gegen 1</div><h3>Quiz-Duell</h3><p>Tritt gegen den Mond-Rivalen an. Wer kennt sich besser aus?</p><button class="duel-button" data-nav="duel">⚔ &nbsp; Duell spielen</button></article><article class="card daily-card"><h3>☽ &nbsp; Tagesmission</h3><p>${progress.daily===today()?'Heute erledigt! Du kannst weiter üben.':'5 Fragen. Verdiene dir deinen täglichen Trainingsbonus.'}</p><button class="secondary" data-start="daily">${progress.daily===today()?'Erneut üben':'Mission starten'}</button></article>${homeExtras()}${rankCard()}</section></div>`}
+function categoryPage(){return `<div class="page-heading"><span class="eyebrow">TRAININGSPLATZ</span><h1>Wähle deine Kategorie</h1><p>Jede Runde hat fünf Fragen. Du hast pro Frage 15 Sekunden Zeit.</p></div><div class="all-categories category-grid">${categories.map(categoryCard).join('')}</div><div style="margin-top:22px"><button class="primary" data-start="mixed">Alle Kategorien mischen</button></div>`}
+function scoreBoard(){return `<div class="scoreboard"><div class="player"><span class="player-icon av-icon">${avatarSVG(progress.avatar,{view:'33 16 54 54',w:43,h:43})}</span><div><small>${esc(progress.name)}</small><strong>${active?.score||0}</strong></div></div><span class="vs">VS</span><div class="player enemy"><span class="player-icon">☾</span><div><small>Mond-Rivale</small><strong>${active?.rival||0}</strong></div></div></div>`}
+function duelPage(){return `<div class="page-heading"><span class="eyebrow">DUELL-ARENA</span><h1>Das Mond-Duell</h1><p>Stelle dein Wissen unter Beweis – fünf Fragen, zwei Herausforderer.</p></div><div class="duel-intro"><div class="card duel-card"><span class="label-chip">COMPUTERGEGNER</span><h3>Dein Gegner wartet</h3><p>Du hast 15 Sekunden für jede Frage. Für jede richtige Antwort gibt es einen Punkt. Der Computer-Rivale beantwortet dieselben Fragen mit simulierten Ergebnissen.</p>${scoreBoard()}<button class="primary" data-start="duel">⚔ &nbsp; Duell beginnen</button></div></div>`}
+const B=(icon,name,desc,val,goal)=>[icon,name,desc,()=>val()>=goal,()=>[Math.min(val(),goal),goal]];
+const badges=[
+ B('☽','Erster Schritt','10 Quizrunden spielen',()=>progress.rounds,10),
+ B('✧','Wissensfunke','100 richtige Antworten',()=>progress.correct,100),
+ B('花','Glyzinien-Kraft','Den Laternenpfad erreichen',()=>rankIndex()+1,3),
+ B('☀','Pflichtbewusst','20 Tagesmissionen erfüllen',()=>progress.dailyCount||0,20),
+ B('⚔','Mond-Sieger','10 Duelle gewinnen',()=>progress.wins,10),
+ B('✦','Meisterleistung','10 Runden mit 5 von 5',()=>progress.perfect,10),
+ B('雷','Blitzserie','15 richtige Antworten am Stück',()=>progress.bestStreak||0,15),
+ B('店','Sammler','15 Teile im Mondladen kaufen',()=>(progress.owned||[]).length,15),
+ B('鶴','Kranich-Reise','Den Kranichsee erreichen',()=>rankIndex()+1,6),
+ B('剣','Duell-Meister','50 Duelle gewinnen',()=>progress.wins,50),
+ B('◈','Ausdauer','150 Quizrunden spielen',()=>progress.rounds,150),
+ B('♛','Quiz-Hashira','Den Gipfeltempel erreichen',()=>rankIndex()+1,12)
+];
+function achievementPage(){return `<div class="page-heading"><span class="eyebrow">DEINE SAMMLUNG</span><h1>Erfolge</h1><p>${badges.filter(b=>b[3]()).length} von ${badges.length} Abzeichen freigeschaltet. Jedes Abzeichen ist ein echtes Ziel – manche brauchen Wochen.</p></div><div class="achievement-grid">${badges.map(b=>{const [cur,goal]=b[4](),done=b[3]();return `<article class="card achievement ${done?'':'locked'}"><div class="achievement-symbol">${b[0]}</div><b>${b[1]}</b><small>${b[2]}</small><div class="progress"><i style="width:${cur/goal*100}%"></i></div><small>${done?'✓ Freigeschaltet':cur+' / '+goal}</small></article>`}).join('')}</div>`}
+function profilePage(){return `<div class="page-heading"><span class="eyebrow">DEIN PROFIL</span><h1>Mein Trainingsweg</h1><p>Deine Fortschritte und deine Figur werden auf diesem Gerät gespeichert.</p></div><div class="profile-grid"><div class="pstack">${charCard()}</div><div class="pstack"><article class="card"><div class="av-title"><h3>Figur gestalten</h3><button class="secondary small" id="avRandom">⟳ Zufällig</button></div>${avatarEditor()}</article><article class="card"><h3>Dein Spielername</h3><form id="nameForm"><label for="name" class="form-label">Name</label><input id="name" class="name-input" value="${esc(progress.name)}" maxlength="24" required><button class="primary" type="submit">Speichern</button></form></article><article class="card"><h3>Letzte Missionen</h3>${progress.history.length?`<ul class="history-list">${progress.history.slice(0,8).map(h=>`<li><span>${esc(h.label)}</span><b>${h.score}/5</b></li>`).join('')}</ul>`:'<p class="empty">Du hast noch keine Quizrunde abgeschlossen.</p>'}<p class="empty">Trefferquote: ${progress.total?Math.round(progress.correct/progress.total*100):0}%</p><button class="danger" id="reset">Fortschritt zurücksetzen</button></article></div></div>`}
+function render(){clearInterval(tick);document.querySelectorAll('[data-nav]').forEach(x=>{x.classList.toggle('active',x.dataset.nav===page);if(x.matches('nav button')){if(x.dataset.nav===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')}});const fn={home,map:mapPage,shop:shopPage,wheel:wheelPage,arena:arenaPage,categories:categoryPage,duel:duelPage,achievements:achievementPage,profile:profilePage,quiz:quizPage,result:resultPage};view.innerHTML=fn[page]();updateHeader();sound.sync(page,Boolean(active?.answered));if(page==='quiz'&&!active.answered)startTimer();window.scrollTo({top:0,behavior:'instant'});if(page==='map')requestAnimationFrame(()=>document.getElementById('mapFigure')?.scrollIntoView({block:'center',behavior:'instant'}))}
+function askConfirm(msg,yes){return new Promise(resolve=>{if(document.querySelector('.confirm-overlay'))return resolve(false);const o=document.createElement('div');o.className='confirm-overlay';o.innerHTML=`<div class="card confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmText"><p id="confirmText">${esc(msg)}</p><div class="result-actions"><button class="secondary" data-confirm="no">Abbrechen</button><button class="primary" data-confirm="yes">${esc(yes||'Ja')}</button></div></div>`;const done=ok=>{o.remove();document.removeEventListener('keydown',key,true);resolve(ok)};const key=e=>{if(e.key==='Escape'){e.preventDefault();done(false)}};o.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-confirm]');if(b)done(b.dataset.confirm==='yes');else if(e.target===o)done(false)});document.addEventListener('keydown',key,true);document.body.appendChild(o);o.querySelector('[data-confirm="no"]').focus()})}
+function navigate(p){if(page==='quiz'){askConfirm('Möchtest du die aktuelle Runde wirklich verlassen?','Verlassen').then(ok=>{if(ok)goTo(p)});return}goTo(p)}
+function goTo(p){clearInterval(tick);if(typeof clearTimeout==='function')clearTimeout(autoNext);active=null;page=p;render()}
+const HELP={fifty:80,skip:250};
+const NO_HELP_MODES=['exam','online'];
+function pickExam(){return shuffle(categories).slice(0,5).map(c=>shuffle(data.filter(q=>q.cat===c.id))[0]).filter(Boolean)}
+function start(mode,category){
+  clearInterval(tick);
+  if(mode==='exam'&&!examAvailable())return;
+  let available=category?data.filter(q=>q.cat===category):data;
+  let selected=shuffle(available).slice(0,5);
+  if(mode==='daily'){const seed=today().split('-').reduce((a,b)=>a*31+Number(b),17),pick=[];for(let k=0;pick.length<5&&k<60;k++){const q=data[(seed+k*37)%data.length];if(!pick.includes(q))pick.push(q)}selected=pick}
+  if(mode==='exam')selected=pickExam();
+  active={mode,category,questions:selected.map(q=>({...q,choices:shuffle(q.choices)})),index:0,score:0,rival:0,answered:false,chosen:null,seconds:QUESTION_SECONDS,deadline:null,earned:0,coins:0,finalized:false,results:[],rivalResults:[],rivalChoice:null,hidden:[],helpUsed:false,skipped:0,wasSkip:false,animDone:false};
+  page='quiz';render();
+}
+function dots(res,rival){return `<div class="q-dots" aria-hidden="true">${[0,1,2,3,4].map(i=>`<i class="${res[i]===true?'ok':res[i]===false?'bad':(!rival&&i===active.index)?'now':''}"></i>`).join('')}</div>`}
+function helpBar(){
+  if(active.mode==='exam')return '<p class="help-note">In der Abschlussprüfung sind keine Hilfen erlaubt.</p>';
+  if(NO_HELP_MODES.includes(active.mode))return '<div class="quiz-action-spacer"></div>';
+  const used=active.helpUsed;
+  const btn=(k,icon,label)=>`<button class="help" data-help="${k}" ${used||progress.coins<HELP[k]?'disabled':''}><span class="help-icon" aria-hidden="true">${icon}</span><span class="help-name">${label}</span><span class="help-price">${COIN} ${HELP[k]}</span></button>`;
+  return `<div class="helps">${btn('fifty','½','50/50')}${btn('skip','⤼','Überspringen')}</div>`;
+}
+function quizPage(){const q=active.questions[active.index],answered=active.answered,valid=active.chosen===q.correct,c=cat(q.cat),duel=active.mode==='duel',exam=active.mode==='exam';
+const roundName=duel?'Mond-Rivale':exam?'Abschlussprüfung':active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz';
+const roundIcon=duel?'☾':exam?'試':active.mode==='daily'?'☽':active.category?cat(active.category).icon:'✦';
+const anim=!active.animDone;active.animDone=true;
+const fx=answered?(valid?'hit':'miss'):(anim?'enter':'');
+const fb=answered?(active.wasSkip?'⤼ Übersprungen – zählt als richtig.':valid?'✓ Richtig!':active.chosen===null?'Zeit abgelaufen!':'Leider falsch!'):'';
+return `<section class="quiz-shell qd"><div class="quiz-header"><button class="ghost" data-nav="${duel?'duel':exam?'arena':'home'}">✕ &nbsp; Runde verlassen</button><span class="timer ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="timer" role="timer" aria-live="off"><span class="timer-clock" aria-hidden="true">◷</span> <b id="timerSeconds">${active.seconds} s</b></span></div>
+<div class="vs-bar"><div class="vs-side"><span class="player-icon av-icon">${avatarSVG(progress.avatar,{view:'33 16 54 54',w:40,h:40})}</span><div class="vs-info"><b>${esc(progress.name)}</b>${dots(active.results)}</div></div><div class="vs-mid"><small>Frage ${active.index+1} / 5</small><strong>${duel?active.score+' : '+active.rival:active.score+' ✓'}</strong></div><div class="vs-side right"><div class="vs-info"><b>${esc(roundName)}</b>${duel?dots(active.rivalResults,true):exam?'<small>4 von 5 zum Bestehen</small>':'<small>5 Fragen · 15 s</small>'}</div><span class="player-icon">${roundIcon}</span></div></div>
+<article class="q-card ${fx}" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}"><span class="q-cat"><span aria-hidden="true">${c.icon}</span> ${c.name}</span><h1 class="question">${esc(q.q)}</h1>${answered?`<div class="q-feedback ${valid?'ok':'bad'}"><b>${fb}</b> ${esc(q.info)}</div>`:''}<div class="countdown-track ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="countdownTrack" aria-hidden="true"><i id="countdownFill" style="width:${active.seconds/QUESTION_SECONDS*100}%"></i></div></article>
+<div class="answers">${q.choices.map((choice,i)=>{const gone=!answered&&active.hidden.includes(choice);return `<button class="answer ${answered?(choice===q.correct?'correct':choice===active.chosen&&!active.wasSkip?'wrong':''):(anim?'enter':'')} ${gone?'gone':''}" style="--i:${i}" data-answer="${i}" ${answered||gone?'disabled':''} ${gone?'aria-hidden="true"':''}><span>${esc(choice)}</span>${duel&&answered&&choice===active.rivalChoice?'<span class="rival-mark" title="Antwort des Mond-Rivalen">☾</span>':''}</button>`}).join('')}</div>
+${answered?`<div class="quiz-actions"><span class="empty">${exam?'':valid&&!active.wasSkip?'+10 XP · +2 Münzen':valid?'+10 XP':''}</span><button class="primary auto-next" id="next">${active.index===4?'Ergebnis anzeigen':'Nächste Frage'}</button></div>`:helpBar()}</section>`}
+function startTimer(){
+  clearInterval(tick);
+  const timer=document.getElementById('timer'),secondsText=document.getElementById('timerSeconds');
+  const track=document.getElementById('countdownTrack'),fill=document.getElementById('countdownFill');
+  active.deadline=active.deadline||Date.now()+QUESTION_SECONDS*1000;
+  let previous=active.seconds;
+  function refresh(){
+    if(page!=='quiz'||!active||active.answered){clearInterval(tick);return}
+    const remaining=Math.max(0,active.deadline-Date.now());
+    active.seconds=Math.ceil(remaining/1000);
+    if(active.seconds!==previous){
+      secondsText.textContent=active.seconds+' s';
+      if(active.seconds>0&&active.seconds<=5)sound.effect('tick',active.seconds);
+      previous=active.seconds;
+    }
+    fill.style.width=(remaining/(QUESTION_SECONDS*1000)*100)+'%';
+    timer.classList.toggle('urgent',active.seconds<=5);
+    track.classList.toggle('urgent',active.seconds<=5);
+    if(remaining<=0){clearInterval(tick);answer(null)}
+  }
+  tick=setInterval(refresh,80);
+  refresh();
+}
+function rivalMove(q){if(active.mode!=='duel')return;const rOk=Math.random()<.58;if(rOk)active.rival++;active.rivalResults[active.index]=rOk;const wrong=q.choices.filter(x=>x!==q.correct);active.rivalChoice=rOk?q.correct:wrong[Math.floor(Math.random()*wrong.length)]}
+function answer(i){
+  if(page!=='quiz'||!active||active.answered)return;
+  clearInterval(tick);
+  if(active.deadline){
+    active.seconds=Math.max(0,Math.ceil((active.deadline-Date.now())/1000));
+    if(active.seconds===0)i=null;
+  }
+  const q=active.questions[active.index];
+  active.chosen=i===null?null:q.choices[i];
+  if(active.chosen!==null&&active.hidden.includes(active.chosen))active.chosen=null;
+  active.answered=true;
+  const ok=active.chosen===q.correct;
+  if(ok)active.score++;
+  active.results[active.index]=ok;
+  progress.streak=ok?(progress.streak||0)+1:0;progress.bestStreak=Math.max(progress.bestStreak||0,progress.streak);
+  if(!ok)zap();
+  rivalMove(q);
+  sound.effect(active.chosen===null?'timeout':ok?'correct':'wrong');
+  render();
+  scheduleNext();
+}
+function useHelp(type){
+  if(page!=='quiz'||!active||active.answered||active.helpUsed||NO_HELP_MODES.includes(active.mode))return;
+  const price=HELP[type];if(!price||progress.coins<price)return;
+  const q=active.questions[active.index];
+  progress.coins-=price;active.helpUsed=true;save();
+  if(type==='fifty'){active.hidden=shuffle(q.choices.filter(c=>c!==q.correct)).slice(0,2);sound.effect('tick',4);render();return}
+  clearInterval(tick);
+  active.wasSkip=true;active.skipped++;active.chosen=q.correct;active.answered=true;active.score++;active.results[active.index]=true;
+  rivalMove(q);sound.effect('correct');render();scheduleNext();
+}
+function scheduleNext(){
+  if(typeof setTimeout!=='function')return;
+  clearTimeout(autoNext);
+  const run=active,idx=active.index;
+  autoNext=setTimeout(()=>{if(page==='quiz'&&active===run&&active.answered&&active.index===idx)next()},AUTO_NEXT_MS);
+}
+function next(){if(typeof clearTimeout==='function')clearTimeout(autoNext);if(!active?.answered)return;if(active.index===4){finish();return}active.index++;active.answered=false;active.chosen=null;active.seconds=QUESTION_SECONDS;active.deadline=null;active.hidden=[];active.helpUsed=false;active.wasSkip=false;active.animDone=false;render()}
+function finish(){
+  if(active.finalized)return;active.finalized=true;
+  if(active.mode==='exam'){finishExam();return}
+  const s=active.score,duelWin=active.mode==='duel'&&s>active.rival;
+  active.earned=s*10+5;
+  active.coins=(s-active.skipped)*2+5+(s===5?5:0)+(duelWin?10:0);
+  if(active.mode==='daily'&&progress.daily!==today()){active.earned+=15;active.coins+=15;progress.daily=today();progress.dailyCount=(progress.dailyCount||0)+1}
+  progress.coins+=active.coins;progress.xp+=active.earned;progress.rounds++;progress.correct+=s;progress.total+=5;
+  if(s===5)progress.perfect++;if(duelWin)progress.wins++;
+  if(active.mode==='category'&&active.category&&!progress.catsPlayed.includes(active.category))progress.catsPlayed.push(active.category);
+  progress.history.unshift({label:active.mode==='duel'?'Quiz-Duell':active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz',score:s});progress.history=progress.history.slice(0,10);
+  save();page='result';sound.effect('finish');render();
+}
+/* ---------- Freischaltung der Online-Arena ---------- */
+function examState(){if(!progress.exam||typeof progress.exam!=='object')progress.exam={passed:false,day:'',fails:0};const e=progress.exam;if(e.day!==today()){e.day=today();e.fails=0}return e}
+function trainingReqs(){return [
+  {label:'10 Quizrunden spielen',cur:Math.min(progress.rounds,10),goal:10},
+  {label:'Jede der 6 Kategorien einmal spielen',cur:Math.min(progress.catsPlayed.length,6),goal:6,hint:categories.map(c=>`<span class="cat-tick ${progress.catsPlayed.includes(c.id)?'on':''}" style="--accent:${c.accent}" title="${c.name}">${c.icon}</span>`).join('')},
+  {label:'3 Duelle gegen den Mond-Rivalen gewinnen',cur:Math.min(progress.wins,3),goal:3},
+  {label:'Station 2 erreichen: Glyzinienhain',cur:rankIndex()>=1?1:0,goal:1,sub:rankIndex()>=1?'':`Noch ${Math.max(0,ranks[1].min-progress.xp)} XP`}
+]}
+function reqsDone(){return trainingReqs().every(r=>r.cur>=r.goal)}
+function examAvailable(){const e=examState();return !e.passed&&reqsDone()&&e.fails<3}
+function arenaOpen(){return Boolean(progress.exam&&progress.exam.passed)}
+function finishExam(){const e=examState(),ok=active.score>=4;active.examPassed=ok;if(ok)e.passed=true;else e.fails++;save();page='result';sound.effect(ok?'finish':'wrong');render();if(ok&&typeof setTimeout==='function')setTimeout(unlockScene,500)}
+function resultPage(){
+  if(active.mode==='exam'){const e=examState(),ok=active.examPassed,left=3-e.fails;
+    return `<section class="card result"><div class="result-icon">${ok?'門':'試'}</div><h1>${ok?'Prüfung bestanden!':'Noch nicht bestanden'}</h1><p>${ok?'Das Tor zur Online-Arena öffnet sich.':left>0?`Du brauchst 4 von 5 richtigen Antworten. Du hast heute noch ${left} ${left===1?'Versuch':'Versuche'}.`:'Für heute sind alle 3 Versuche verbraucht. Morgen kannst du es wieder versuchen.'}</p><div class="result-score"><div><b>${active.score}/5</b><small>Richtig</small></div></div><div class="result-actions">${!ok&&left>0?'<button class="primary" id="replay">Nochmal versuchen</button>':''}<button class="${ok||left<=0?'primary':'secondary'}" data-nav="arena">Zur Arena</button></div></section>`}
+  let title=active.mode==='duel'?active.score>active.rival?'Duell gewonnen!':active.score===active.rival?'Unentschieden!':'Gut gekämpft!':active.score===5?'Meisterleistung!':active.score>=3?'Stark gemacht!':'Training abgeschlossen!';
+  return `<section class="card result"><div class="result-icon">${active.score===5?'♛':'✦'}</div><h1>${title}</h1><p>${active.mode==='duel'?'Du '+active.score+' : '+active.rival+' Mond-Rivale. ':''}Jede Runde bringt dich deinem nächsten Rang näher.</p><div class="result-score"><div><b>${active.score}/5</b><small>Richtig</small></div><div><b>+${active.earned}</b><small>XP erhalten</small></div><div class="coin-score"><b>+${active.coins||0}</b><small>Mondmünzen</small></div></div><div class="result-actions"><button class="primary" id="replay">Nochmal spielen</button><button class="secondary" data-nav="home">Zum Dojo</button></div></section>`}
+function gateSVG(open,cls=''){
+  return `<svg class="gate-svg ${open?'open':'closed'} ${cls}" viewBox="0 0 200 170" role="img" aria-label="${open?'Geöffnetes Tor zur Online-Arena':'Versiegeltes Tor zur Online-Arena'}">
+<defs><radialGradient id="gateGlow" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#bff6ff"/><stop offset=".45" stop-color="#5de6c7" stop-opacity=".55"/><stop offset="1" stop-color="#5de6c7" stop-opacity="0"/></radialGradient>
+<linearGradient id="gateWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a1f2c"/><stop offset=".5" stop-color="#9b3a4c"/><stop offset="1" stop-color="#4a1824"/></linearGradient>
+<linearGradient id="doorL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a3156"/><stop offset="1" stop-color="#3d4a86"/></linearGradient></defs>
+<ellipse cx="100" cy="160" rx="90" ry="8" fill="#000" fill-opacity=".4"/>
+<rect x="44" y="46" width="112" height="112" fill="url(#gateGlow)" class="gate-light"/>
+<g class="door door-l"><rect x="46" y="48" width="54" height="110" fill="url(#doorL)" stroke="#e8c67d" stroke-width="1.5"/><path d="M52 60h42M52 80h42M52 100h42M52 120h42M52 140h42" stroke="#e8c67d" stroke-opacity=".35"/><circle cx="93" cy="104" r="3" fill="#e8c67d"/></g>
+<g class="door door-r"><rect x="100" y="48" width="54" height="110" fill="url(#doorL)" stroke="#e8c67d" stroke-width="1.5"/><path d="M106 60h42M106 80h42M106 100h42M106 120h42M106 140h42" stroke="#e8c67d" stroke-opacity=".35"/><circle cx="107" cy="104" r="3" fill="#e8c67d"/></g>
+<g class="seal"><circle cx="100" cy="100" r="17" fill="#b8434f" stroke="#ffe3a2" stroke-width="2"/><text x="100" y="107" text-anchor="middle" font-size="19" font-family="Georgia,serif" fill="#ffe3a2">封</text></g>
+<rect x="30" y="40" width="12" height="122" fill="url(#gateWood)"/><rect x="158" y="40" width="12" height="122" fill="url(#gateWood)"/>
+<rect x="34" y="30" width="132" height="10" fill="url(#gateWood)"/>
+<path d="M14 18 Q100 4 186 18 L182 28 Q100 16 18 28Z" fill="#7a2f3f" stroke="#e8c67d" stroke-width="1.2"/>
+<rect x="90" y="24" width="20" height="16" fill="#1a2539" stroke="#e8c67d"/><text x="100" y="36" text-anchor="middle" font-size="10" font-family="Georgia,serif" fill="#ffe3a2">闘</text></svg>`;
+}
+function arenaPage(){
+  const e=examState(),open=e.passed,reqs=trainingReqs(),done=reqsDone();
+  if(open)return `<div class="page-heading"><span class="eyebrow">ONLINE-ARENA</span><h1>Die Arena ist offen!</h1><p>Du hast die Abschlussprüfung bestanden. Hier trittst du bald gegen andere Dämonenjäger an – zum Beispiel gegen Papa.</p></div>
+<article class="card arena-card open"><div class="gate-wrap">${gateSVG(true)}</div><h3>Online-Duelle kommen bald</h3><p class="empty">Duelle wie bei Quizduell: 6 Runden mit je 3 Fragen, abwechselnd spielen, Kategorie wählen. Dieser Bereich wird mit dem nächsten großen Update freigeschaltet.</p></article>`;
+  const left=3-e.fails;
+  const examBtn=!done?'<button class="secondary" disabled>Erst die Ausbildung abschließen</button>':left<=0?'<button class="secondary" disabled>☽ Heute keine Versuche mehr – morgen wieder</button>':`<button class="primary" data-start="exam">試 &nbsp; Prüfung starten · Versuch ${e.fails+1} von 3</button>`;
+  return `<div class="page-heading"><span class="eyebrow">ONLINE-ARENA</span><h1>Das versiegelte Tor</h1><p>Schließe die Ausbildung ab und bestehe die Abschlussprüfung. Dann öffnet sich das Tor zur Online-Arena.</p></div>
+<div class="arena-grid"><article class="card arena-card"><div class="gate-wrap">${gateSVG(false)}</div></article>
+<div class="pstack"><article class="card"><h3><span class="step-no">1</span> Ausbildung</h3><ul class="req-list">${reqs.map(r=>`<li class="${r.cur>=r.goal?'ok':''}"><span class="req-check" aria-hidden="true">${r.cur>=r.goal?'✓':''}</span><div><b>${r.label}</b>${r.hint?`<div class="cat-ticks">${r.hint}</div>`:''}<div class="progress"><i style="width:${r.cur/r.goal*100}%"></i></div><small>${r.cur>=r.goal?'Erledigt':r.sub||r.cur+' / '+r.goal}</small></div></li>`).join('')}</ul></article>
+<article class="card ${done?'exam-ready':''}"><h3><span class="step-no">2</span> Abschlussprüfung</h3><p class="empty">5 Fragen aus verschiedenen Kategorien, 15 Sekunden pro Frage. Mindestens 4 müssen richtig sein. Hilfen sind nicht erlaubt. Pro Tag hast du 3 Versuche.</p>${examBtn}</article></div></div>`;
+}
+function unlockScene(){
+  if(typeof document.createElement!=='function'||document.querySelector('.unlock'))return;
+  const o=document.createElement('div');o.className='unlock';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','unlockTitle');
+  o.innerHTML=`<div class="unlock-inner"><div class="unlock-gate">${gateSVG(false,'anim')}</div><h2 id="unlockTitle">Die Online-Arena ist geöffnet!</h2><p>Du hast die Abschlussprüfung bestanden – willkommen im Kreis der echten Dämonenjäger!</p><button class="primary" id="unlockOk">Weiter</button></div>`;
+  document.body.appendChild(o);sound.effect('finish');
+  setTimeout(()=>o.querySelector('.gate-svg')?.classList.add('opening'),700);
+  setTimeout(()=>confetti(70),1300);
+  o.querySelector('#unlockOk').addEventListener('click',()=>{o.remove();navigate('arena')});
+  o.querySelector('#unlockOk').focus();
+}
+function confetti(n){if(typeof document.createElement!=='function')return;const cols=['#e8c67d','#5de6c7','#c8a9ff','#e9859b','#93d4ff'];for(let i=0;i<n;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'vw';c.style.background=cols[i%5];c.style.setProperty('--dx',(Math.random()*160-80)+'px');c.style.setProperty('--r',(Math.random()*720)+'deg');c.style.animationDuration=(1.6+Math.random()*1.4)+'s';c.style.animationDelay=(Math.random()*.3)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3500)}}
+function resetProgress(){const name=progress.name,avatar=progress.avatar;progress={name,avatar,coins:400,econ:2,owned:[],xpScale:2,dailyCount:0,streak:0,bestStreak:0,catsPlayed:[],exam:{passed:false,day:'',fails:0},wheel:{day:'',spins:0},xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};progress.avatar=cleanAvatar(progress.avatar);save();render()}
+document.addEventListener('click',e=>{
+  const g=e.target.closest&&e.target.closest('[data-gate]');if(g){navigate('arena');return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='soundToggle'){sound.toggle(page,Boolean(active?.answered));return}
+  sound.unlock();sound.resume(page,Boolean(active?.answered));
+  if(b.dataset.help){useHelp(b.dataset.help);return}
+  if(b.id==='wheelSpin'){spinWheel();return}
+  if(b.dataset.tier!==undefined){wheelPreview=+b.dataset.tier;keepScrollRender();return}
+  if(b.id==='wheelOk'){document.getElementById('wheelResult')?.setAttribute('hidden','');keepScrollRender();return}
+  if(b.dataset.buy){buyItem(b.dataset.buy);return}
+  if(b.dataset.equip){equipItem(b.dataset.equip,true);return}
+  if(b.dataset.unequip){equipItem(b.dataset.unequip,false);return}
+  if(b.dataset.shopcat){shopCat=b.dataset.shopcat;keepScrollRender();return}
+  if(b.dataset.shopgo){shopCat=b.dataset.shopgo;navigate('shop');return}
+  if(b.dataset.av){setAvatar(b.dataset.av,b.dataset.val);return}
+  if(b.id==='avRandom'){randomAvatar();return}
+  if(b.dataset.nav){navigate(b.dataset.nav);return}
+  if(b.dataset.category){start('category',b.dataset.category);return}
+  if(b.dataset.start){start(b.dataset.start);return}
+  if(b.dataset.answer!==undefined){answer(Number(b.dataset.answer));return}
+  if(b.id==='next'){next();return}
+  if(b.id==='replay'){const {mode,category}=active;start(mode,category);return}
+  if(b.id==='reset'){askConfirm('Alle Punkte, Münzen, Gegenstände und Erfolge auf diesem Gerät löschen?','Löschen').then(ok=>{if(ok)resetProgress()})}
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-gate]')){e.preventDefault();navigate('arena')}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sound.resume(page,Boolean(active?.answered))});
+document.addEventListener('submit',e=>{if(e.target.id!=='nameForm')return;e.preventDefault();let name=document.getElementById('name').value.trim();if(name){progress.name=name;save();render();const btn=document.querySelector('#nameForm button');btn.textContent='✓ Gespeichert'}})
+/* ---------- Spielfigur (selbst gestaltet) ---------- */
+/* ---------- Mondladen: Mondmünzen und kaufbare Gegenstände ---------- */
+const COIN='<span class="coin" aria-hidden="true">月</span>';
+const SHOP_CATS=[['cloak','Umhänge'],['pattern','Muster'],['mask','Masken'],['head','Kopfschmuck'],['blade','Schwertgriffe'],['pet','Begleiter'],['frame','Kartenrahmen'],['title','Titel']];
+const SHOP=[
+ {id:'cloak-midnight',key:'cloak',val:'#1a1d2e',name:'Mitternacht',price:80},
+ {id:'cloak-sakura',key:'cloak',val:'#e59bb5',name:'Kirschrosa',price:80},
+ {id:'cloak-emerald',key:'cloak',val:'#2f7a4a',name:'Smaragd',price:100},
+ {id:'cloak-silver',key:'cloak',val:'#9fb3c8',name:'Mondsilber',price:120},
+ {id:'cloak-sun',key:'cloak',val:'#d9733b',name:'Sonnenorange',price:120},
+ {id:'pattern-clouds',key:'pattern',val:'clouds',name:'Wolken',price:150},
+ {id:'pattern-moons',key:'pattern',val:'moons',name:'Mondsicheln',price:180},
+ {id:'pattern-constellation',key:'pattern',val:'constellation',name:'Sternbild',price:220},
+ {id:'pattern-flames',key:'pattern',val:'flames',name:'Flammensaum',price:260},
+ {id:'mask-half',key:'mask',val:'half',name:'Augenmaske',price:200},
+ {id:'mask-cat',key:'mask',val:'cat',name:'Katzenmaske',price:250},
+ {id:'head-flower',key:'head',val:'flower',name:'Blütenspange',price:150},
+ {id:'head-ears',key:'head',val:'ears',name:'Katzenohren',price:220},
+ {id:'head-crown',key:'head',val:'crown',name:'Mondkrone',price:1200},
+ {id:'blade-ember',key:'blade',val:'#ff9b5e',name:'Glut',price:70},
+ {id:'blade-white',key:'blade',val:'#f7f3ed',name:'Mondweiß',price:70},
+ {id:'pet-sparrow',key:'pet',val:'sparrow',name:'Spatz',price:300},
+ {id:'pet-crow',key:'pet',val:'crow',name:'Botenkrähe',price:350},
+ {id:'pet-cat',key:'pet',val:'cat',name:'Mondkatze',price:400},
+ {id:'pet-fox',key:'pet',val:'fox',name:'Kleiner Fuchs',price:450},
+ {id:'pet-fireflies',key:'pet',val:'fireflies',name:'Glühwürmchen',price:500},
+ {id:'frame-sakura',key:'frame',val:'sakura',name:'Kirschblüte',price:400},
+ {id:'frame-ember',key:'frame',val:'ember',name:'Glut',price:450},
+ {id:'frame-night',key:'frame',val:'night',name:'Sternennacht',price:600},
+ {id:'frame-aurora',key:'frame',val:'aurora',name:'Polarlicht',price:800},
+ {id:'title-spark',key:'title',val:'spark',name:'Wissensfunke',price:100},
+ {id:'title-moonchild',key:'title',val:'moonchild',name:'Mondkind',price:150},
+ {id:'title-lantern',key:'title',val:'lantern',name:'Laternenlicht',price:150},
+ {id:'title-fog',key:'title',val:'fog',name:'Nebelschritt',price:200},
+ {id:'title-storm',key:'title',val:'storm',name:'Sturmherz',price:250},
+ {id:'title-blossom',key:'title',val:'blossom',name:'Kirschblütengeist',price:300},
+ {id:'title-legend',key:'title',val:'legend',name:'Quiz-Legende',price:1500}
+];
+/* Bestehende Spielstände bekommen einmalig ein Startguthaben aus ihren bisherigen XP. */
+if(typeof progress.coins!=='number'||!isFinite(progress.coins))progress.coins=Math.floor((progress.xp||0)/4);
+if(!Array.isArray(progress.owned))progress.owned=[];
+progress.owned=progress.owned.filter(id=>SHOP.some(it=>it.id===id));
+if(progress.econ!==2){progress.coins=400;progress.econ=2}
+if(!Array.isArray(progress.catsPlayed))progress.catsPlayed=[];
+let shopCat='cloak';
+
+/* ---------- Spielfigur (selbst gestaltet) ---------- */
+const AV_OPTS=[
+ {key:'skin',label:'Hautton',color:true,vals:[['#f6d7bf','Hell'],['#e8b896','Pfirsich'],['#c98d66','Bronze'],['#8d5a3b','Dunkel']]},
+ {key:'hair',label:'Frisur',vals:[['short','Kurz'],['spiky','Wuschelig'],['tail','Zopf'],['long','Lang']]},
+ {key:'hairColor',label:'Haarfarbe',color:true,vals:[['#1c1a24','Schwarz'],['#5a3826','Braun'],['#c9a56a','Blond'],['#d9e0ea','Silber'],['#7a55b8','Violett'],['#b8434f','Rot']]},
+ {key:'cloak',label:'Umhang',color:true,vals:[['#4b3a7a','Violett'],['#2f6f6a','Türkis'],['#7a2f3f','Weinrot'],['#2d4a7a','Nachtblau'],['#a8823c','Gold'],['#d9d2c3','Weiß']]},
+ {key:'pattern',label:'Muster',vals:[['plain','Einfarbig'],['waves','Wellen'],['stars','Sterne'],['flowers','Blüten']]},
+ {key:'head',label:'Kopf',vals:[['none','Nichts'],['hood','Kapuze'],['band','Stirnband']]},
+ {key:'mask',label:'Maske',vals:[['none','Keine'],['fox','Fuchsmaske'],['cloth','Mundtuch']]},
+ {key:'blade',label:'Schwertgriff',color:true,vals:[['#5de6c7','Türkis'],['#e8c67d','Gold'],['#c8a9ff','Violett'],['#e9859b','Rosé'],['#93d4ff','Himmelblau']]},
+ {key:'pet',label:'Begleiter',vals:[['none','Keiner']]},
+ {key:'frame',label:'Kartenrahmen',vals:[['none','Nach Rang']]},
+ {key:'title',label:'Titel',vals:[['none','Kein Titel']]}
+];
+const DEFAULT_AV={skin:'#f6d7bf',hair:'short',hairColor:'#1c1a24',cloak:'#4b3a7a',pattern:'waves',head:'none',mask:'none',blade:'#5de6c7',pet:'none',frame:'none',title:'none'};
+const owns=id=>progress.owned.includes(id);
+function avChoices(o){return [...o.vals,...SHOP.filter(it=>it.key===o.key&&owns(it.id)).map(it=>[it.val,it.name])]}
+function avAllowed(o,v,ownedOnly){return o.vals.some(x=>x[0]===v)||SHOP.some(it=>it.key===o.key&&it.val===v&&(!ownedOnly||owns(it.id)))}
+function cleanAvatar(a,ownedOnly=true){const out={};for(const o of AV_OPTS){const v=a&&a[o.key];out[o.key]=avAllowed(o,v,ownedOnly)?v:DEFAULT_AV[o.key]}return out}
+progress.avatar=cleanAvatar(progress.avatar);
+function shade(hex,f){const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(f<0?v*(1+f):v+(255-v)*f));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
+let avSeq=0;
+function avPattern(type){
+  let o='';
+  if(type==='waves'){for(let y=80;y<=118;y+=8){let d=`M18 ${y}`;for(let x=18;x<102;x+=10)d+=` q5 -4 10 0`;o+=`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="1.3"/>`}}
+  else if(type==='stars'){let r=0;for(let y=80;y<=118;y+=9,r++)for(let x=22+(r%2)*5;x<100;x+=10)o+=`<path d="M${x} ${y-3}L${x+.9} ${y-.9}L${x+3} ${y}L${x+.9} ${y+.9}L${x} ${y+3}L${x-.9} ${y+.9}L${x-3} ${y}L${x-.9} ${y-.9}Z" fill="#fff" fill-opacity=".5"/>`}
+  else if(type==='flowers'){let r=0;for(let y=82;y<=118;y+=11,r++)for(let x=24+(r%2)*6;x<100;x+=12){for(let k=0;k<5;k++){const an=k*1.2566;o+=`<circle cx="${(x+Math.cos(an)*2.4).toFixed(1)}" cy="${(y+Math.sin(an)*2.4).toFixed(1)}" r="1.5" fill="#fff" fill-opacity=".42"/>`}o+=`<circle cx="${x}" cy="${y}" r="1.1" fill="#ffe3a2"/>`}}
+  else if(type==='clouds'){let r=0;for(let y=84;y<=118;y+=12,r++)for(let x=22+(r%2)*8;x<100;x+=16)o+=`<path d="M${x-5} ${y+2} a3 3 0 0 1 2 -5 a4 4 0 0 1 7 -1 a3 3 0 0 1 3 6 Z" fill="#fff" fill-opacity=".4"/>`}
+  else if(type==='moons'){let r=0;for(let y=82;y<=118;y+=10,r++)for(let x=24+(r%2)*6;x<100;x+=12)o+=`<path d="M${x} ${y-3.5} a3.5 3.5 0 1 0 0 7 a2.6 2.6 0 1 1 0 -7Z" fill="#ffe3a2" fill-opacity=".75"/>`}
+  else if(type==='constellation'){const pts=[[26,84],[36,92],[30,104],[44,110],[76,86],[86,94],[82,108],[92,112],[34,80],[86,80]];o+=`<path d="M26 84 L36 92 L30 104 L44 110 M76 86 L86 94 L82 108 L92 112" stroke="#d1f6ff" stroke-opacity=".5" stroke-width=".8" fill="none"/>`+pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.4" fill="#fff"/>`).join('')}
+  else if(type==='flames'){let d='M20 118';for(let x=20;x<100;x+=8)d+=` Q${x+2} 106 ${x+4} 104 Q${x+3} 110 ${x+8} 118`;o+=`<path d="${d}Z" fill="#ff9b5e" fill-opacity=".9"/>`;d='M20 118';for(let x=20;x<100;x+=8)d+=` Q${x+3} 112 ${x+4} 110 Q${x+4} 114 ${x+8} 118`;o+=`<path d="${d}Z" fill="#ffe3a2" fill-opacity=".85"/>`}
+  return o;
+}
+function petSVG(type){
+  switch(type){
+    case 'crow':return `<g transform="translate(4 112)"><ellipse cx="14" cy="22" rx="10" ry="8" fill="#1c1c28"/><path d="M8 20 Q14 12 24 22 Q16 22 8 20Z" fill="#2c2c3e"/><circle cx="21" cy="12" r="6" fill="#1c1c28"/><path d="M26 11 L32 13 L26 15Z" fill="#e8a23a"/><circle cx="22.5" cy="11" r="1.3" fill="#fff"/><path d="M6 26 L1 30 L8 28Z" fill="#1c1c28"/><path d="M12 30 v4 M17 30 v4" stroke="#e8a23a" stroke-width="1.3"/></g>`;
+    case 'sparrow':return `<g transform="translate(6 118)"><ellipse cx="12" cy="16" rx="9" ry="7" fill="#9b6b45"/><ellipse cx="13" cy="19" rx="6" ry="4" fill="#efe2cc"/><circle cx="19" cy="9" r="5" fill="#9b6b45"/><path d="M23 9 L27 10 L23 11.5Z" fill="#4a3a2a"/><circle cx="20" cy="8" r="1.1" fill="#1a1a2a"/><path d="M5 14 L0 11 L4 17Z" fill="#7a5235"/><path d="M10 23 v4 M15 23 v4" stroke="#4a3a2a" stroke-width="1.2"/></g>`;
+    case 'cat':return `<g transform="translate(4 110)"><path d="M6 34 Q-2 24 6 18" stroke="#3a3550" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="15" cy="26" rx="9" ry="9" fill="#3a3550"/><circle cx="16" cy="12" r="7.5" fill="#3a3550"/><path d="M10 7 L10 0 L15 5Z M22 7 L22 0 L17 5Z" fill="#3a3550"/><ellipse cx="13" cy="12" rx="1.4" ry="2" fill="#ffd166"/><ellipse cx="19" cy="12" rx="1.4" ry="2" fill="#ffd166"/><path d="M15 16 l1 1 l1 -1" stroke="#c8a9ff" stroke-width=".9" fill="none"/></g>`;
+    case 'fox':return `<g transform="translate(2 110)"><path d="M6 32 Q-4 26 4 16 Q8 26 14 28Z" fill="#e8833a"/><path d="M1 22 Q0 18 4 16 Q4 20 3 23Z" fill="#fff"/><ellipse cx="17" cy="26" rx="8.5" ry="8.5" fill="#e8833a"/><ellipse cx="17" cy="29" rx="5" ry="5" fill="#fbe9d6"/><path d="M11 14 Q17 4 23 14 Q22 20 17 21 Q12 20 11 14Z" fill="#e8833a"/><path d="M11 13 L10 4 L15 9Z M23 13 L24 4 L19 9Z" fill="#e8833a"/><path d="M13 17 Q17 22 21 17 Q17 19 13 17Z" fill="#fbe9d6"/><circle cx="14.5" cy="14" r="1.2" fill="#1a1a2a"/><circle cx="19.5" cy="14" r="1.2" fill="#1a1a2a"/><circle cx="17" cy="19" r="1" fill="#1a1a2a"/></g>`;
+    case 'fireflies':return [[18,70],[102,62],[12,104],[106,96],[24,40],[98,30]].map(([x,y],i)=>`<g class="ff" style="animation-delay:${i*.4}s"><circle cx="${x}" cy="${y}" r="5" fill="#fff3a0" fill-opacity=".25"/><circle cx="${x}" cy="${y}" r="1.8" fill="#fff6c0"/></g>`).join('');
+  }
+  return '';
+}
+function avatarSVG(a,{w=120,h=150,view='0 0 120 150',label='Spielfigur',cls=''}={}){
+  a=cleanAvatar(a,false);const u='av'+(++avSeq),dark=shade(a.cloak,-.38),hood=shade(a.cloak,-.18);
+  const HAORI='M40 74 Q35 78 31 114 L52 116 L53 76 Z M80 74 Q85 78 89 114 L68 116 L67 76 Z M41 75 Q27 82 27 104 L40 105 Z M79 75 Q93 82 93 104 L80 105 Z';
+  const hairBack=a.hair==='long'?`<path d="M37 46 Q33 84 46 90 L74 90 Q87 84 83 46 Z" fill="${a.hairColor}"/>`:a.hair==='tail'?`<path d="M71 25 Q101 29 95 76 Q88 60 75 43 Z" fill="${a.hairColor}"/><circle cx="76" cy="27" r="3.2" fill="${a.blade}"/>`:'';
+  const front=a.hair==='spiky'?'M37 48 L39 30 L46 34 L49 21 L56 29 L62 18 L67 28 L74 21 L77 33 L84 30 L83 48 Q76 37 60 38 Q45 37 37 48Z':'M38 47 Q37 22 60 22 Q83 22 82 47 Q77 35 69 37 Q64 30 58 36 Q50 32 45 40 Q41 42 38 47Z';
+  const eyes='<ellipse cx="52" cy="50" rx="3" ry="4" fill="#1a1a2a"/><ellipse cx="68" cy="50" rx="3" ry="4" fill="#1a1a2a"/><circle cx="53" cy="48.6" r="1.1" fill="#fff"/><circle cx="69" cy="48.6" r="1.1" fill="#fff"/>';
+  const headwear={
+    hood:`<path d="M33 54 Q30 15 60 15 Q90 15 87 54 Q86 66 79 72 L78 52 Q78 29 60 29 Q42 29 42 52 L41 72 Q34 66 33 54Z" fill="${hood}"/><path d="M42 52 Q42 29 60 29 Q78 29 78 52" fill="none" stroke="${dark}" stroke-width="1.2"/>`,
+    band:`<path d="M37 39 Q60 30 83 39 L83 44 Q60 35 37 44Z" fill="${a.blade}"/><path d="M82 40 Q92 43 98 52 L94 54 Q89 47 82 44Z" fill="${a.blade}"/>`,
+    flower:`<g transform="translate(42 30)">${[0,1,2,3,4].map(k=>`<circle cx="${(Math.cos(k*1.2566-1.57)*4).toFixed(1)}" cy="${(Math.sin(k*1.2566-1.57)*4).toFixed(1)}" r="3.4" fill="#f3a6c4"/>`).join('')}<circle r="2.2" fill="#ffe3a2"/></g>`,
+    ears:`<path d="M39 32 L41 11 L55 24Z" fill="${a.hairColor}"/><path d="M42 27 L43 16 L51 24Z" fill="#f3a6c4"/><path d="M81 32 L79 11 L65 24Z" fill="${a.hairColor}"/><path d="M78 27 L77 16 L69 24Z" fill="#f3a6c4"/>`,
+    crown:`<path d="M47 26 L50 13 L55 21 L60 8 L65 21 L70 13 L73 26 Q60 22 47 26Z" fill="#e8c67d" stroke="#a97941" stroke-width=".8"/><circle cx="60" cy="19" r="2.2" fill="#5de6c7"/><path d="M57 12 a3 3 0 1 0 6 0 a2.2 2.2 0 1 1 -6 0Z" fill="#fff6d0"/>`
+  }[a.head]||'';
+  const mask={
+    fox:`<g transform="rotate(-18 82 31)"><path d="M73 25 L75 16 L79.5 22 L84.5 22 L89 16 L91 25 Q93 35 82 41 Q71 35 73 25Z" fill="#f7f3ed" stroke="#c9c1b0" stroke-width=".8"/><path d="M76 28 l3.4 1.6 M88 28 l-3.4 1.6" stroke="#c94a4a" stroke-width="1.5" stroke-linecap="round"/><path d="M76 20.5 l1.6 -2.6 M88 20.5 l-1.6 -2.6" stroke="#c94a4a" stroke-width="1.2" stroke-linecap="round"/><circle cx="82" cy="36" r="1.3" fill="#c94a4a"/></g>`,
+    cat:`<g transform="rotate(-18 82 31)"><path d="M72 26 L73 15 L79 21 L85 21 L91 15 L92 26 Q92 37 82 40 Q72 37 72 26Z" fill="#2a2a3a" stroke="#5d5878" stroke-width=".8"/><ellipse cx="78" cy="28" rx="2" ry="1.4" fill="#ffd166"/><ellipse cx="86" cy="28" rx="2" ry="1.4" fill="#ffd166"/><path d="M80 33 l2 1.5 l2 -1.5 M74 32 h-4 M90 32 h4" stroke="#c8a9ff" stroke-width=".9" fill="none"/></g>`,
+    cloth:`<path d="M41 53 Q60 49 79 53 Q79 64 72 68 Q60 72 48 68 Q41 64 41 53Z" fill="#2a3146"/><path d="M47 60 Q60 64 73 60" fill="none" stroke="#3d4662" stroke-width="1.2"/>`,
+    half:`<path d="M38 44 Q60 38 82 44 Q82 55 72 56 Q65 56 60 52 Q55 56 48 56 Q38 55 38 44Z" fill="#6b4fa8" stroke="#c8a9ff" stroke-width="1"/><circle cx="76" cy="44" r="1.6" fill="#ffe3a2"/>${eyes}`
+  }[a.mask]||'';
+  const pet=a.pet!=='fireflies'?petSVG(a.pet):'';
+  return `<svg class="avatar-svg ${cls}" viewBox="${view}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}"><defs><clipPath id="${u}c"><path d="${HAORI}"/></clipPath></defs>
+<ellipse cx="60" cy="143" rx="28" ry="4.5" fill="#000" fill-opacity=".35"/>${hairBack}
+<path d="M44 108 L40 140 L56 140 L60 116 L64 140 L80 140 L76 108 Z" fill="#1b2233"/><ellipse cx="48" cy="141" rx="8" ry="3" fill="#0f1420"/><ellipse cx="72" cy="141" rx="8" ry="3" fill="#0f1420"/>
+<path d="M42 74 Q60 68 78 74 L80 112 L40 112 Z" fill="#1f2638"/><path d="M60 71 L60 112" stroke="#e8c67d" stroke-opacity=".5" stroke-width="1"/>
+<path d="${HAORI}" fill="${a.cloak}"/><g clip-path="url(#${u}c)">${avPattern(a.pattern)}</g><path d="${HAORI}" fill="none" stroke="${dark}" stroke-width="1"/>
+<rect x="40" y="96" width="40" height="5" rx="1" fill="#d9d2c3"/>
+<g transform="rotate(35 84 98)"><rect x="82" y="72" width="5" height="22" rx="2" fill="${a.blade}"/><path d="M82 77h5M82 82h5M82 87h5" stroke="#0b1120" stroke-opacity=".35"/><ellipse cx="84.5" cy="95" rx="6.5" ry="2.2" fill="#e8c67d"/><rect x="82.6" y="97" width="3.8" height="30" rx="1.5" fill="#262c3f"/></g>
+<circle cx="33.5" cy="106" r="4.5" fill="${a.skin}"/><circle cx="86.5" cy="106" r="4.5" fill="${a.skin}"/>
+<rect x="55" y="62" width="10" height="9" fill="${shade(a.skin,-.12)}"/><circle cx="60" cy="46" r="22" fill="${a.skin}"/>
+<ellipse cx="48" cy="56" rx="3.6" ry="2" fill="#f08a9b" fill-opacity=".45"/><ellipse cx="72" cy="56" rx="3.6" ry="2" fill="#f08a9b" fill-opacity=".45"/>
+${eyes}<path d="M56.5 58 Q60 61 63.5 58" fill="none" stroke="#7a3b3b" stroke-width="1.4" stroke-linecap="round"/>
+<path d="${front}" fill="${a.hairColor}"/>${headwear}${mask}${pet}${a.pet==='fireflies'?petSVG('fireflies'):''}</svg>`;
+}
+function avatarEditor(){
+  const av=progress.avatar;
+  return AV_OPTS.map(o=>{const ch=avChoices(o);const onlyNone=ch.length===1;
+    return `<div class="av-group"><span class="form-label">${o.label}</span><div class="av-opts">${ch.map(([v,n])=>o.color
+    ?`<button class="swatch ${av[o.key]===v?'active':''}" style="background:${v}" data-av="${o.key}" data-val="${v}" aria-label="${o.label}: ${n}" aria-pressed="${av[o.key]===v}" title="${n}"></button>`
+    :`<button class="chip ${av[o.key]===v?'active':''}" data-av="${o.key}" data-val="${v}" aria-pressed="${av[o.key]===v}">${n}</button>`).join('')}${onlyNone?`<button class="chip shop-chip" data-shopgo="${o.key}">${COIN} Im Mondladen</button>`:''}</div></div>`}).join('');
+}
+function keepScrollRender(){const y=window.scrollY;render();window.scrollTo({top:y,behavior:'instant'})}
+function setAvatar(key,val){progress.avatar=cleanAvatar({...progress.avatar,[key]:val});save();keepScrollRender()}
+function randomAvatar(){const a={};for(const o of AV_OPTS){const ch=avChoices(o);a[o.key]=ch[Math.floor(Math.random()*ch.length)][0]}progress.avatar=cleanAvatar(a);save();keepScrollRender()}
+
+/* ---------- Mondladen-Seite ---------- */
+function shopItemCard(it){
+  const have=owns(it.id),worn=progress.avatar[it.key]===it.val,afford=progress.coins>=it.price;
+  let prev;
+  if(it.key==='frame')prev=`<div class="frame-prev frame-${it.val}"><div>${avatarSVG(progress.avatar,{w:58,h:72,label:it.name})}</div></div>`;
+  else if(it.key==='title')prev=`<div class="title-prev"><small>${esc(progress.name)}</small><b>„${it.name}“</b></div>`;
+  else prev=avatarSVG({...progress.avatar,[it.key]:it.val},{w:96,h:120,label:it.name});
+  const btn=!have?`<button class="${afford?'primary':'secondary'} buy" data-buy="${it.id}" ${afford?'':'disabled'}>${afford?`${COIN} ${it.price} kaufen`:`Noch ${it.price-progress.coins} ${COIN}`}</button>`
+    :worn?`<button class="secondary buy worn" data-unequip="${it.id}">✓ Angelegt · ablegen</button>`
+    :`<button class="secondary buy" data-equip="${it.id}">Anlegen</button>`;
+  return `<article class="card shop-item ${have?'owned':''}"><div class="shop-prev">${prev}</div><b>${it.name}</b><small>${have?'Gehört dir':`${COIN} ${it.price}`}</small>${btn}</article>`;
+}
+function shopPage(){
+  const items=SHOP.filter(i=>i.key===shopCat);
+  return `<div class="page-heading"><span class="eyebrow">MONDLADEN</span><h1>Der Mondladen</h1><p>Gib deine Mondmünzen für neue Ausrüstung aus. Deine XP und dein Rang bleiben dabei erhalten.</p></div>
+<article class="card coin-card"><div class="coin-big">${COIN}</div><div><small>Dein Guthaben</small><b>${progress.coins} Mondmünzen</b><p>Pro richtige Antwort 10 · pro Runde 5 · 5/5 +15 · Duellsieg +15 · Tagesmission +20</p></div></article>
+<div class="shop-tabs" role="tablist">${SHOP_CATS.map(([k,n])=>`<button class="chip ${k===shopCat?'active':''}" role="tab" aria-selected="${k===shopCat}" data-shopcat="${k}">${n}</button>`).join('')}</div>
+<div class="shop-grid">${items.map(shopItemCard).join('')}</div>`;
+}
+function buyItem(id){
+  const it=SHOP.find(x=>x.id===id);if(!it||owns(id))return;
+  if(progress.coins<it.price)return;
+  askConfirm(`„${it.name}“ für ${it.price} Mondmünzen kaufen?`,'Kaufen').then(ok=>{
+    if(!ok||owns(id)||progress.coins<it.price)return;
+    progress.coins-=it.price;progress.owned.push(id);
+    progress.avatar=cleanAvatar({...progress.avatar,[it.key]:it.val});
+    save();sound.effect('finish');keepScrollRender();toast(`✦ ${it.name} gekauft und angelegt!`);
+  });
+}
+function equipItem(id,on){const it=SHOP.find(x=>x.id===id);if(!it||!owns(id))return;progress.avatar=cleanAvatar({...progress.avatar,[it.key]:on?it.val:DEFAULT_AV[it.key]});save();keepScrollRender()}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+
+/* ---------- Charakterkarte ---------- */
+function charCard(){
+  const i=rankIndex(),r=ranks[i],next=ranks[i+1],pct=rankPct(i)*100;
+  const tier=progress.avatar.frame!=='none'?'frame-'+progress.avatar.frame:i>=11?'holo':i>=8?'gold':i>=4?'silver':'bronze';const titleIt=SHOP.find(x=>x.key==='title'&&x.val===progress.avatar.title);
+  const quote=progress.total?Math.round(progress.correct/progress.total*100):0;
+  return `<article class="char-card ${tier}"><div class="cc-inner">
+<div class="cc-head"><span class="cc-icon">${r.icon}</span><div class="cc-name"><b>${esc(progress.name)}</b><small>${r.name}</small>${titleIt?`<em class="cc-title">„${titleIt.name}“</em>`:''}</div><span class="cc-lvl">${i+1}<small>/12</small></span></div>
+<div class="cc-art">${avatarSVG(progress.avatar,{w:170,h:212,label:'Deine Figur'})}<span class="cc-place">${r.place}</span></div>
+<div class="progress" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+<div class="progress-label"><span>${progress.xp} XP</span><span>${next?(next.min-progress.xp)+' XP bis '+next.name:'Höchster Rang'}</span></div>
+<div class="cc-stats"><div><b>${progress.rounds}</b><small>Runden</small></div><div><b>${quote}%</b><small>Treffer</small></div><div><b>${progress.wins}</b><small>Siege</small></div><div><b>${progress.perfect}</b><small>5/5</small></div></div>
+<div class="cc-badges">${badges.map(b=>`<span class="${b[3]()?'on':''}" title="${b[1]}">${b[0]}</span>`).join('')}</div>
+</div></article>`;
+}
+
+/* ---------- Weltkarte ---------- */
+const MAP_W=360,MAP_STEP=118,MAP_H=90+(ranks.length-1)*MAP_STEP+130,MAP_X=[180,90,270,110,250,90,270,130,240,90,260,180];
+function mapPoint(i){return{x:MAP_X[i],y:MAP_H-90-i*MAP_STEP}}
+function bez(a,b,t){const m=(a.y+b.y)/2,u=1-t;return{x:u*u*u*a.x+3*u*u*t*a.x+3*u*t*t*b.x+t*t*t*b.x,y:u*u*u*a.y+3*u*u*t*m+3*u*t*t*m+t*t*t*b.y}}
+function scene(type,x,y){
+  const g=(c)=>`<g class="scene" transform="translate(${x} ${y})">${c}</g>`;
+  switch(type){
+    case 'village':return g(`<rect x="-16" y="-6" width="14" height="11" fill="#2a2f4a"/><path d="M-19 -6 L-9 -15 L1 -6Z" fill="#3b2f4f"/><rect x="-12" y="-3" width="4" height="4" fill="#ffcf7a"/><rect x="3" y="-2" width="12" height="9" fill="#2a2f4a"/><path d="M0 -2 L9 -10 L18 -2Z" fill="#3b2f4f"/><rect x="7" y="1" width="3.5" height="3.5" fill="#ffcf7a"/>`);
+    case 'wisteria':return g([[-12,-14],[-4,-18],[4,-13],[12,-17]].map(([a,b])=>`<path d="M${a} ${b} q-3 8 0 16 q3 -8 0 -16Z" fill="#c8a9ff" fill-opacity=".85"/><circle cx="${a}" cy="${b+17}" r="1.6" fill="#e6d6ff"/>`).join('')+`<path d="M-18 -20 Q0 -26 18 -20" stroke="#3a5a3a" stroke-width="2" fill="none"/>`);
+    case 'lantern':return g(`<circle cx="0" cy="-8" r="14" fill="#ffcf7a" fill-opacity=".12"/><rect x="-1.5" y="-2" width="3" height="16" fill="#5a4a3a"/><rect x="-6" y="-14" width="12" height="12" rx="2" fill="#ffd38a"/><path d="M-8 -14 L0 -19 L8 -14Z" fill="#7a2f3f"/>`);
+    case 'fog':return g(`<ellipse cx="-6" cy="0" rx="24" ry="6" fill="#dfe8ff" fill-opacity=".14"/><ellipse cx="8" cy="-8" rx="18" ry="5" fill="#dfe8ff" fill-opacity=".12"/><path d="M-10 4 L-4 -12 L2 4Z" fill="#1f3550"/>`);
+    case 'river':return g(`<path d="M-22 -6 q6 -5 11 0 t11 0 t11 0 t11 0" stroke="#93d4ff" stroke-width="2" fill="none"/><path d="M-22 2 q6 -5 11 0 t11 0 t11 0 t11 0" stroke="#5de6c7" stroke-opacity=".7" stroke-width="2" fill="none"/>`);
+    case 'lake':return g(`<ellipse cx="0" cy="2" rx="22" ry="8" fill="#335fb4" fill-opacity=".55"/><path d="M-6 -6 l5 3 l5 -3 M-1 -3 l0 4" stroke="#f7f3ed" stroke-width="1.6" fill="none" stroke-linecap="round"/>`);
+    case 'stars':return g([[-12,-8,4],[6,-14,3],[12,2,3.5],[-4,6,2.5]].map(([a,b,r])=>`<path d="M${a} ${b-r}L${a+r*.3} ${b-r*.3}L${a+r} ${b}L${a+r*.3} ${b+r*.3}L${a} ${b+r}L${a-r*.3} ${b+r*.3}L${a-r} ${b}L${a-r*.3} ${b-r*.3}Z" fill="#ffe3a2"/>`).join(''));
+    case 'mountain':return g(`<path d="M-22 8 L-8 -14 L2 2 L10 -8 L22 8Z" fill="#2b3556"/><path d="M-11 -9 L-8 -14 L-5 -9Z" fill="#e6ecf5"/><path d="M14 -22 L8 -12 L13 -12 L7 -2" stroke="#ffd195" stroke-width="2" fill="none" stroke-linejoin="round"/>`);
+    case 'fire':return g(`<circle cx="0" cy="-4" r="15" fill="#ff8a4a" fill-opacity=".14"/><path d="M0 8 Q-10 0 -4 -10 Q-2 -4 0 -6 Q2 -14 8 -16 Q4 -8 9 -2 Q10 6 0 8Z" fill="#ffb15e"/><path d="M0 7 Q-4 2 -1 -3 Q2 1 4 0 Q5 5 0 7Z" fill="#ffe3a2"/>`);
+    case 'moon':return g(`<circle cx="0" cy="-6" r="12" fill="#d1f6ff"/><circle cx="5" cy="-9" r="10" fill="#151d3a"/>`);
+    case 'pillar':return g(`<rect x="-14" y="-14" width="6" height="22" fill="#9aa4b8"/><rect x="8" y="-14" width="6" height="22" fill="#9aa4b8"/><rect x="-18" y="-18" width="36" height="5" fill="#c9b07a"/><rect x="-18" y="8" width="36" height="3" fill="#6b7488"/>`);
+    case 'temple':return g(`<path d="M-20 -6 L0 -18 L20 -6Z" fill="#7a2f3f"/><rect x="-14" y="-6" width="28" height="12" fill="#2a2f4a"/><path d="M-16 -14 L0 -24 L16 -14Z" fill="#9b3a4c"/><rect x="-4" y="-2" width="8" height="8" fill="#ffcf7a"/>`);
+  }
+  return '';
+}
+function mapPage(){
+  const idx=rankIndex(),r=ranks[idx],next=ranks[idx+1],t=rankPct(idx);
+  const P=ranks.map((_,i)=>mapPoint(i)),H=MAP_H;
+  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const depth=y=>.62+.5*(y/H);
+  /* Himmel: Sterne, Mond, Bergketten mit beleuchteten Flanken */
+  let stars='';for(let i=0;i<90;i++)stars+=`<circle cx="${(rnd()*MAP_W).toFixed(1)}" cy="${(rnd()*340).toFixed(1)}" r="${(rnd()*1.3+.3).toFixed(2)}" fill="#fff" fill-opacity="${(rnd()*.6+.2).toFixed(2)}"/>`;
+  const ranges=[{y:205,h:95,dark:'#262b55',lit:'#3c4a86',snow:true},{y:240,h:80,dark:'#1b2246',lit:'#2b3a6e'},{y:275,h:62,dark:'#141b36',lit:'#213058'}];
+  let mountains='';ranges.forEach((L,li)=>{let x=-30;while(x<MAP_W+30){const w=60+rnd()*60,px=x+w*(.4+rnd()*.2),py=L.y-L.h*(.55+rnd()*.45);
+    mountains+=`<path d="M${x.toFixed(1)} ${L.y} L${px.toFixed(1)} ${py.toFixed(1)} L${px.toFixed(1)} ${L.y}Z" fill="${L.dark}"/><path d="M${px.toFixed(1)} ${py.toFixed(1)} L${(x+w).toFixed(1)} ${L.y} L${px.toFixed(1)} ${L.y}Z" fill="${L.lit}"/>`;
+    if(L.snow)mountains+=`<path d="M${(px-(px-x)*.18).toFixed(1)} ${(py+(L.y-py)*.18).toFixed(1)} L${px.toFixed(1)} ${py.toFixed(1)} L${(px+(x+w-px)*.18).toFixed(1)} ${(py+(L.y-py)*.18).toFixed(1)} L${px.toFixed(1)} ${(py+(L.y-py)*.26).toFixed(1)}Z" fill="#dfe8ff" fill-opacity=".8"/>`;
+    x+=w*.75}
+    mountains+=`<rect x="0" y="${L.y-10}" width="${MAP_W}" height="24" fill="url(#mapMist)"/>`});
+  /* Hügel an den Rändern für Volumen */
+  let hills='';for(let k=0;k<16;k++){const y=320+k*(H-340)/15,left=k%2===0,s=depth(y);hills+=`<ellipse cx="${left?-10:370}" cy="${y.toFixed(1)}" rx="${(95*s).toFixed(1)}" ry="${(46*s).toFixed(1)}" fill="url(#mapHill)"/>`}
+  /* Bäume mit Licht- und Schattenseite, nach Tiefe sortiert */
+  const treeList=[];for(let i=0;i<58;i++){const left=rnd()<.5;treeList.push({x:left?6+rnd()*56:298+rnd()*56,y:330+rnd()*(H-370)})}
+  treeList.sort((a,b)=>a.y-b.y);
+  const trees=treeList.map(({x,y})=>{const s=depth(y)*(0.8+rnd()*.5),h=30*s,w=11*s;let o=`<ellipse cx="${(x+w*.5).toFixed(1)}" cy="${y.toFixed(1)}" rx="${(w*1.3).toFixed(1)}" ry="${(w*.35).toFixed(1)}" fill="#000" fill-opacity=".35"/><rect x="${(x-1.2*s).toFixed(1)}" y="${(y-5*s).toFixed(1)}" width="${(2.4*s).toFixed(1)}" height="${(5*s).toFixed(1)}" fill="#2a2230"/>`;
+    for(let k=0;k<3;k++){const by=y-4*s-k*h*.24,ty=by-h*.48,ww=w*(1-k*.22);o+=`<path d="M${(x-ww).toFixed(1)} ${by.toFixed(1)} L${x.toFixed(1)} ${ty.toFixed(1)} L${x.toFixed(1)} ${by.toFixed(1)}Z" fill="#12233a"/><path d="M${x.toFixed(1)} ${ty.toFixed(1)} L${(x+ww).toFixed(1)} ${by.toFixed(1)} L${x.toFixed(1)} ${by.toFixed(1)}Z" fill="#21406a"/>`}
+    return o}).join('');
+  /* Erhöhter Weg: Schatten, Kante, Oberfläche */
+  let road='',done='';
+  for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],m=(a.y+b.y)/2,d=`M${a.x} ${a.y} C${a.x} ${m} ${b.x} ${m} ${b.x} ${b.y}`;
+    road+=`<path d="${d}" transform="translate(0 7)" fill="none" stroke="#02050c" stroke-opacity=".55" stroke-width="18" stroke-linecap="round"/><path d="${d}" transform="translate(0 3.5)" fill="none" stroke="#232c40" stroke-width="15" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#45516b" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#5d6a86" stroke-width="2" stroke-dasharray="1 10" stroke-linecap="round"/>`;
+    if(i<idx||(i===idx&&t>0)){const part=i<idx?'':` pathLength="1" stroke-dasharray="${t.toFixed(3)} 1"`;
+      done+=`<path d="${d}" transform="translate(0 3.5)"${part} fill="none" stroke="#7a5a2c" stroke-width="15" stroke-linecap="round"/><path d="${d}"${part} fill="none" stroke="url(#mapGold)" stroke-width="12" stroke-linecap="round"/><path d="${d}"${part} fill="none" stroke="#fff3c4" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round" transform="translate(-2 -2)"/>`}}
+  /* Stationen als Sockel mit aufrechtem Medaillon */
+  const stations=ranks.map((rk,i)=>{const p=P[i],ok=i<=idx,cur=i===idx,sc=scene(rk.scene,p.x<=180?p.x-58:p.x+58,p.y-2);
+    return `${sc}<g transform="translate(${p.x} ${p.y})">${cur?`<ellipse class="map-now" cx="0" cy="6" rx="38" ry="14" fill="none" stroke="#5de6c7" stroke-width="2.5"/>`:''}
+<ellipse cx="3" cy="16" rx="33" ry="11" fill="#000" fill-opacity=".5"/>
+<path d="M-26 4 v9 a26 9 0 0 0 52 0 v-9 Z" fill="url(#${ok?'pedSide':'pedSideL'})"/><ellipse cx="0" cy="4" rx="26" ry="9" fill="url(#${ok?'pedTop':'pedTopL'})"/>
+<rect x="-3" y="-6" width="6" height="10" fill="${ok?'#7a5a2c':'#2b354d'}"/>
+<circle cx="0" cy="-20" r="18" fill="url(#${ok?'medal':'medalL'})" stroke="${ok?'#e8c67d':'#4b5670'}" stroke-width="2.5"/><circle cx="0" cy="-20" r="13.5" fill="none" stroke="${ok?'#e8c67d55':'#ffffff14'}"/>
+<text x="0" y="-13.5" text-anchor="middle" font-size="18" font-family="Georgia,serif" fill="${ok?'#ffe3a2':'#5d6b85'}">${rk.icon}</text>
+<ellipse cx="-6" cy="-29" rx="7" ry="3.5" fill="#fff" fill-opacity="${ok?'.22':'.08'}"/></g>`}).join('');
+  const labels=ranks.map((rk,i)=>{const p=P[i],ok=i<=idx,right=p.x<=180,lx=right?p.x+32:p.x-32,anchor=right?'start':'end';
+    return `<text x="${lx}" y="${p.y-22}" text-anchor="${anchor}" class="map-label" font-size="13" font-weight="700" font-family="Georgia,serif" fill="${ok?'#f7f3ed':'#7c89a3'}">${rk.place}</text><text x="${lx}" y="${p.y-6}" text-anchor="${anchor}" class="map-label" font-size="10.5" fill="${ok?'#e8c67d':'#5d6b85'}">${i+1}. ${rk.name}${ok?'':' · '+rk.min+' XP'}</text>`}).join('');
+  const f=next?bez(P[idx],P[idx+1],Math.max(t,.3)):{x:P[idx].x+40,y:P[idx].y+8};
+  const fig=`<g id="mapFigure" filter="url(#figShadow)" transform="translate(${(f.x-27).toFixed(1)} ${(f.y-66).toFixed(1)})"><ellipse cx="27" cy="68" rx="20" ry="6" fill="#5de6c7" fill-opacity=".3"/><g class="map-fig">${avatarSVG(progress.avatar,{w:54,h:68,label:'Deine Figur auf der Karte'})}</g></g>`;
+  const fog=[[60,520],[280,820],[120,1120],[250,1380]].filter(([,y])=>y<H).map(([x,y],i)=>`<ellipse class="fogd" style="animation-delay:${-i*3}s" cx="${x}" cy="${y}" rx="130" ry="22" fill="#cfe0ff" fill-opacity=".07"/>`).join('');
+  return `<div class="page-heading"><span class="eyebrow">DEINE REISE</span><h1>Die Weltkarte</h1><p>Mit jeder Quizrunde sammelst du XP und wanderst weiter. Zwölf Stationen führen bis zum Gipfeltempel.</p></div>
+<article class="card map-status"><span class="rank-medal">${r.icon}</span><div><b>Station ${idx+1} von ${ranks.length}: ${r.place}</b><small>${next?`Noch ${next.min-progress.xp} XP bis ${next.place}`:'Du hast den Gipfeltempel erreicht!'}</small><div class="progress"><i style="width:${t*100}%"></i></div></div></article>
+<div class="map-frame"><svg class="map-svg" viewBox="0 0 ${MAP_W} ${H}" role="img" aria-label="Weltkarte mit ${ranks.length} Stationen, du bist bei Station ${idx+1}">
+<defs>
+<linearGradient id="mapSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1d55"/><stop offset=".2" stop-color="#1a2350"/><stop offset=".45" stop-color="#111d38"/><stop offset="1" stop-color="#0a101e"/></linearGradient>
+<linearGradient id="mapMist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb3ff" stop-opacity="0"/><stop offset=".5" stop-color="#9fb3ff" stop-opacity=".12"/><stop offset="1" stop-color="#9fb3ff" stop-opacity="0"/></linearGradient>
+<linearGradient id="mapGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1a2e" stop-opacity="0"/><stop offset=".045" stop-color="#0f1a2e" stop-opacity=".85"/><stop offset=".08" stop-color="#0f1a2e"/><stop offset="1" stop-color="#0b1322"/></linearGradient>
+<linearGradient id="mapHill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#284068"/><stop offset=".35" stop-color="#172a46"/><stop offset="1" stop-color="#0c1526"/></linearGradient>
+<linearGradient id="mapGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a2"/><stop offset="1" stop-color="#c19a57"/></linearGradient>
+<radialGradient id="pedTop" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#d9b16a"/><stop offset="1" stop-color="#8a6630"/></radialGradient>
+<linearGradient id="pedSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a3518"/><stop offset=".55" stop-color="#a98048"/><stop offset="1" stop-color="#3d2b12"/></linearGradient>
+<radialGradient id="pedTopL" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#6a7794"/><stop offset="1" stop-color="#2b354d"/></radialGradient>
+<linearGradient id="pedSideL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#161d2d"/><stop offset=".55" stop-color="#3b4660"/><stop offset="1" stop-color="#121826"/></linearGradient>
+<radialGradient id="medal" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#3b4a86"/><stop offset="1" stop-color="#141c36"/></radialGradient>
+<radialGradient id="medalL" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#28324a"/><stop offset="1" stop-color="#10172a"/></radialGradient>
+<radialGradient id="mapVig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+<radialGradient id="moonGlow"><stop offset="0" stop-color="#bff6ff" stop-opacity=".45"/><stop offset="1" stop-color="#5de6c7" stop-opacity="0"/></radialGradient>
+<filter id="figShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="5" stdDeviation="3" flood-color="#000" flood-opacity=".55"/></filter>
+</defs>
+<rect width="${MAP_W}" height="${H}" fill="url(#mapSky)"/>${stars}
+<circle cx="282" cy="78" r="120" fill="url(#moonGlow)"/><circle cx="282" cy="78" r="40" fill="#d1f6ff"/><circle cx="270" cy="68" r="7" fill="#b9e6f0"/><circle cx="293" cy="90" r="5" fill="#b9e6f0"/><circle cx="297" cy="64" r="3.5" fill="#b9e6f0"/>
+${mountains}<rect x="0" y="250" width="${MAP_W}" height="${H-250}" fill="url(#mapGround)"/>${hills}${fog}${trees}${road}${done}${stations}${mapGate(P)}${fig}
+<rect width="${MAP_W}" height="${H}" fill="url(#mapVig)" pointer-events="none"/>${labels}</svg></div>`;
+}
+
+function zap(){
+  if(typeof document.createElement!=='function'||!document.body)return;
+  document.querySelector('.zap')?.remove();
+  const z=document.createElement('div');z.className='zap';z.setAttribute('aria-hidden','true');
+  const x=20+Math.random()*60;
+  z.innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M${x} -2 L${x-7} 30 L${x+5} 30 L${x-9} 62 L${x+3} 62 L${x-12} 102" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="bevel"/><path d="M${x} -2 L${x-7} 30 L${x+5} 30 L${x-9} 62 L${x+3} 62 L${x-12} 102" fill="none" stroke="#ffd6e0" stroke-opacity=".6" stroke-width="5" stroke-linejoin="bevel"/></svg>`;
+  document.body.appendChild(z);setTimeout(()=>z.remove(),700);
+}
+/* ---------- Glücksrad: 5 Drehs pro Tag, 1. Dreh kostenlos ---------- */
+const WN=w=>({t:'n',w});
+const WHEEL=[
+ {cost:0,segs:[WN(15),{t:'c',v:2,w:14},WN(15),{t:'x',v:5,w:13},WN(14),{t:'c',v:5,w:10},{t:'x',v:10,w:9},{t:'c',v:10,w:5},{t:'x',v:15,w:5}]},
+ {cost:5,segs:[WN(15),{t:'c',v:3,w:13},WN(15),{t:'x',v:10,w:12},WN(14),{t:'c',v:8,w:10},{t:'x',v:20,w:8},{t:'c',v:15,w:7},{t:'c',v:25,w:4},{t:'i',w:2}]},
+ {cost:10,segs:[WN(15),{t:'c',v:5,w:12},WN(15),{t:'x',v:15,w:12},WN(14),{t:'c',v:12,w:10},{t:'x',v:30,w:8},{t:'c',v:25,w:7},{t:'c',v:50,w:4},{t:'i',w:3}]},
+ {cost:20,segs:[WN(15),{t:'c',v:10,w:12},WN(15),{t:'x',v:20,w:11},WN(15),{t:'c',v:30,w:10},{t:'x',v:50,w:8},{t:'c',v:60,w:6},{t:'i',w:5},{t:'c',v:100,w:3}]},
+ {cost:50,segs:[WN(15),{t:'c',v:25,w:12},WN(15),{t:'x',v:50,w:11},WN(15),{t:'c',v:60,w:9},{t:'x',v:100,w:8},{t:'c',v:120,w:6},{t:'i',w:6},{t:'c',v:250,w:3}]}
+];
+const WHEEL_ITEM_CAP=[0,150,250,450,Infinity];
+const WCOL={n:['#1b2440','#222c4c'],c:['#c99a4f','#e0b566','#b8873c','#d6a85a'],x:['#2f8f7c','#3aa58f','#277a6a'],i:['#7a55b8']};
+let wheelPreview=null,wheelRot=0,wheelBusy=false;
+function wheelState(){if(!progress.wheel||typeof progress.wheel!=='object')progress.wheel={day:'',spins:0};const w=progress.wheel;if(w.day!==today()){w.day=today();w.spins=0}return w}
+function wheelLayout(tier){let a=0,ci=0,xi=0,ni=0;return WHEEL[tier].segs.map(s=>{const deg=s.w*3.6,o={...s,a0:a,a1:a+deg,mid:a+deg/2};a+=deg;o.col=s.t==='n'?WCOL.n[ni++%2]:s.t==='c'?WCOL.c[ci++%4]:s.t==='x'?WCOL.x[xi++%3]:WCOL.i[0];return o})}
+function wheelArc(r,a0,a1){const p=a=>{const t=(a-90)*Math.PI/180;return [(r*Math.cos(t)).toFixed(2),(r*Math.sin(t)).toFixed(2)]};const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M0 0 L${x0} ${y0} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}Z`}
+const wheelShort=s=>s.t==='n'?'NIETE':s.t==='c'?`${s.v} 月`:s.t==='x'?`${s.v} XP`:'★ ITEM';
+const wheelLabel=s=>s.t==='n'?'Niete':s.t==='c'?`${s.v} Mondmünzen`:s.t==='x'?`${s.v} XP`:'Zufälliger Gegenstand';
+function wheelPage(){
+  const w=wheelState(),cur=Math.min(w.spins,4),sel=wheelPreview===null?cur:wheelPreview,t=WHEEL[sel],segs=wheelLayout(sel),done=w.spins>=5;
+  const nW=segs.filter(s=>s.t==='n').reduce((a,s)=>a+s.w,0);
+  const groups={};segs.forEach(s=>{const k=s.t+(s.v||'');(groups[k]=groups[k]||{s,w:0,col:s.col}).w+=s.w});
+  const g=Object.values(groups).sort((a,b)=>(a.s.t==='n')-(b.s.t==='n')||b.w-a.w);
+  let btn;
+  if(done)btn='<button class="spin-btn" id="wheelSpin" disabled>☽ Morgen wieder drehen</button>';
+  else if(sel!==cur)btn=`<button class="spin-btn" data-tier="${cur}">Zurück zu Dreh ${cur+1}</button>`;
+  else if(progress.coins<t.cost)btn=`<button class="spin-btn" id="wheelSpin" disabled>Noch ${t.cost-progress.coins} ${COIN} zu wenig</button>`;
+  else btn=`<button class="spin-btn" id="wheelSpin">${t.cost?`Drehen · ${COIN} ${t.cost}`:'Kostenlos drehen'}</button>`;
+  let bulbs='';for(let i=0;i<24;i++){const a=i*15*Math.PI/180;bulbs+=`<circle class="bulb" cx="${(108*Math.sin(a)).toFixed(2)}" cy="${(-108*Math.cos(a)).toFixed(2)}" r="3.4"/>`}
+  return `<div class="page-heading"><span class="eyebrow">GLÜCKSRAD</span><h1>Das Mond-Glücksrad</h1><p>${done?'Heute hast du alle 5 Drehs genutzt.':`Heute: Dreh ${w.spins+1} von 5. Der erste Dreh am Tag ist kostenlos.`}</p></div>
+<div class="wheel-page">
+<nav class="tiers" aria-label="Drehstufen">${WHEEL.map((x,i)=>`<button class="tier ${i===sel?'sel':''} ${i<w.spins?'done':''} ${i===w.spins&&!done?'next':''}" data-tier="${i}" aria-pressed="${i===sel}"><span>Dreh ${i+1}</span><b>${x.cost||'frei'}</b></button>`).join('')}</nav>
+<div class="wheel-wrap idle" id="wheelWrap"><svg viewBox="-120 -124 240 244" role="img" aria-label="Glücksrad, Stufe ${sel+1}">
+<defs><radialGradient id="wRim" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".5" stop-color="#c99a4f"/><stop offset="1" stop-color="#6b4a1e"/></radialGradient><radialGradient id="wHub" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#3b4a86"/><stop offset="1" stop-color="#121a33"/></radialGradient><radialGradient id="wShine" cx=".35" cy=".25" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<circle r="112" fill="url(#wRim)"/><circle r="104" fill="#1a1208"/>
+<g id="wheelDisc" transform="rotate(${wheelRot.toFixed(2)})">${segs.map(s=>`<path d="${wheelArc(100,s.a0,s.a1)}" fill="${s.col}" stroke="#0b1120" stroke-width="1.2"/><text class="seg-label ${s.t==='c'?'dark':''}" transform="rotate(${s.mid.toFixed(2)}) translate(0 -62) rotate(-90)" text-anchor="middle" dominant-baseline="middle" font-size="${s.w<5?8.5:10.5}">${wheelShort(s)}</text>`).join('')}<circle r="100" fill="none" stroke="#e8c67d" stroke-width="1.5" stroke-opacity=".7"/></g>
+<circle r="101" fill="url(#wShine)" pointer-events="none"/><g class="bulbs">${bulbs}</g>
+<circle r="22" fill="url(#wHub)" stroke="#e8c67d" stroke-width="3"/><text y="8" text-anchor="middle" font-size="22" font-family="Georgia,serif" fill="#ffe3a2">月</text>
+<path class="pointer" d="M0 -96 L-11 -122 Q0 -128 11 -122Z" fill="#e9859b" stroke="#fff2f5" stroke-width="2"/></svg></div>
+${btn}
+<article class="card odds"><h3>Stufe ${sel+1} · ${t.cost?t.cost+' Mondmünzen':'kostenlos'}</h3><p class="empty">Niete: ${nW} % · Gewinn: ${100-nW} %</p>
+<div class="odds-bar">${segs.map(s=>`<i style="width:${s.w}%;background:${s.col}"></i>`).join('')}</div>
+<div class="odds-list">${g.map(x=>`<div class="odds-item"><i style="background:${x.col}"></i><span>${wheelLabel(x.s)}</span><b>${x.w} %</b></div>`).join('')}</div></article>
+</div>
+<div class="overlay-res" id="wheelResult" hidden><div class="wres" id="wres" role="dialog" aria-modal="true" aria-labelledby="wresTitle"><div class="big" id="wresIcon"></div><h3 id="wresTitle"></h3><p id="wresText"></p><button class="primary" id="wheelOk">Weiter</button></div></div>`;
+}
+function spinWheel(){
+  const w=wheelState();if(wheelBusy||w.spins>=5)return;
+  const tier=w.spins,t=WHEEL[tier];if(progress.coins<t.cost)return;
+  wheelBusy=true;progress.coins-=t.cost;w.spins++;save();
+  const btn=document.getElementById('wheelSpin');if(btn){btn.disabled=true;btn.textContent='Das Rad dreht sich …'}
+  document.querySelectorAll('.tier').forEach(b=>b.disabled=true);
+  const segs=wheelLayout(tier);let r=Math.random()*100,win=segs[segs.length-1];for(const s of segs){if((r-=s.w)<0){win=s;break}}
+  const off=win.a0+(win.a1-win.a0)*(.18+Math.random()*.64),start=wheelRot,base=((start%360)+360)%360,delta=(360-off-base+720)%360,end=start+(5+Math.floor(Math.random()*2))*360+delta;
+  const disc=document.getElementById('wheelDisc'),wrap=document.getElementById('wheelWrap');if(wrap)wrap.className='wheel-wrap spinning';
+  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dur=reduce?0:4800,t0=performance.now();let last=-1;
+  const frame=now=>{const p=dur?Math.min(1,(now-t0)/dur):1,rot=start+(end-start)*(1-Math.pow(1-p,4));wheelRot=rot;if(disc)disc.setAttribute('transform',`rotate(${rot.toFixed(2)})`);
+    const at=((360-(rot%360))%360+360)%360;let idx=0;segs.forEach((s,i)=>{if(at>=s.a0)idx=i});if(idx!==last){if(last!==-1)sound.effect('click');last=idx}
+    if(p<1)requestAnimationFrame(frame);else wheelDone(win,tier)};
+  requestAnimationFrame(frame);
+}
+function wheelDone(s,tier){
+  wheelBusy=false;wheelPreview=null;
+  const wrap=document.getElementById('wheelWrap');if(wrap)wrap.className='wheel-wrap idle';
+  let icon,title,text;
+  if(s.t==='n'){icon='☁';title='Niete';text='Leider nichts gewonnen. Vielleicht beim nächsten Dreh!';sound.effect('wrong')}
+  else if(s.t==='c'){progress.coins+=s.v;icon='月';title=`+${s.v} Mondmünzen`;text='Die Münzen liegen schon in deinem Beutel.'}
+  else if(s.t==='x'){progress.xp+=s.v;icon='✧';title=`+${s.v} XP`;text='Deine Figur kommt auf der Weltkarte ein Stück weiter.'}
+  else{const pool=SHOP.filter(it=>!owns(it.id)&&it.price<=WHEEL_ITEM_CAP[tier]);
+    if(pool.length){const it=pool[Math.floor(Math.random()*pool.length)];progress.owned.push(it.id);icon='★';title='Gegenstand gewonnen!';text=`„${it.name}“ gehört jetzt dir. Du kannst ihn im Profil anlegen.`}
+    else{const v=WHEEL[tier].cost*3;progress.coins+=v;icon='月';title=`+${v} Mondmünzen`;text='Du hast schon alle Gegenstände dieser Stufe – dafür gibt es Münzen.'}}
+  if(s.t!=='n'){sound.effect('finish');confetti(s.t==='i'?80:40)}
+  save();
+  const o=document.getElementById('wheelResult');if(!o)return;
+  document.getElementById('wres').className='wres'+(s.t==='n'?' lose':'');
+  document.getElementById('wresIcon').textContent=icon;document.getElementById('wresTitle').textContent=title;document.getElementById('wresText').textContent=text;
+  o.removeAttribute('hidden');document.getElementById('wheelOk').focus();
+}
+
+function homeExtras(){
+  const w=wheelState(),free=w.spins===0,open=arenaOpen(),reqs=trainingReqs(),n=reqs.filter(r=>r.cur>=r.goal).length;
+  return `<article class="card wheel-card"><h3>☸ &nbsp; Glücksrad</h3><p>${free?'Dein kostenloser Dreh für heute wartet!':w.spins>=5?'Heute alle Drehs genutzt – morgen geht es weiter.':`Noch ${5-w.spins} Drehs heute.`}</p><button class="secondary" data-nav="wheel">${free?'Gratis drehen':'Zum Glücksrad'}</button></article>
+<article class="card arena-teaser ${open?'open':''}"><h3>${open?'闘':'封'} &nbsp; Online-Arena</h3><p>${open?'Die Arena ist geöffnet!':`Versiegelt · Ausbildung ${n} von ${reqs.length}${n===reqs.length?' · Prüfung wartet':''}`}</p><button class="secondary" data-nav="arena">${open?'Zur Arena':'Zum Tor'}</button></article>`;
+}
+function mapGate(P){const p=P[1],open=arenaOpen(),x=300,y=p.y-6;
+  return `<g data-gate class="map-gate" role="link" tabindex="0" aria-label="${open?'Online-Arena, geöffnet':'Online-Arena, versiegelt'}" transform="translate(${x-26} ${y-40})"><ellipse cx="26" cy="46" rx="30" ry="7" fill="#000" fill-opacity=".45"/>${open?'<ellipse cx="26" cy="26" rx="30" ry="26" fill="#5de6c7" fill-opacity=".18"/>':''}<rect x="4" y="8" width="5" height="38" fill="#9b3a4c"/><rect x="43" y="8" width="5" height="38" fill="#9b3a4c"/><path d="M-2 4 Q26 -2 54 4 L52 9 Q26 4 0 9Z" fill="#7a2f3f" stroke="#e8c67d" stroke-width=".8"/><rect x="2" y="12" width="48" height="4" fill="#7a2f3f"/>${open?'<rect x="10" y="17" width="32" height="29" fill="#bff6ff" fill-opacity=".55"/>':'<rect x="10" y="17" width="32" height="29" fill="#2a3156" stroke="#e8c67d" stroke-width=".8"/><circle cx="26" cy="31" r="7" fill="#b8434f" stroke="#ffe3a2"/><text x="26" y="34.5" text-anchor="middle" font-size="8.5" font-family="Georgia,serif" fill="#ffe3a2">封</text>'}<text x="26" y="60" text-anchor="middle" class="map-label" font-size="10.5" font-weight="700" fill="${open?'#a6f4d6':'#e9859b'}">${open?'Arena offen':'Arena'}</text></g>`}
+render();

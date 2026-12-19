@@ -1,0 +1,17 @@
+{
+  "name": "quiz-no-yaiba",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quiz no Yaiba – inoffizielles Dämonenjäger-Fanquiz als Android-App",
+  "scripts": {
+    "test": "node scripts/test-quiz.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.0"
+  }
+}
