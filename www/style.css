@@ -179,3 +179,34 @@
 .life-note{display:flex;align-items:center;justify-content:center;gap:10px;color:#ffb4bc!important;font-size:14px;margin:-4px 0 16px}
 @media(max-width:420px){.mobile-brand>span:last-child{display:none}.life-pill{padding:6px 8px;gap:4px}.life{width:19px;height:19px;font-size:10.5px}}
 .stat-pill.life-pill .lives span:last-child,.stat-pill.life-pill .life{display:inline-grid}
+/* V8: Glücksrad im verzierten Gold-Design */
+.wheel-scene{--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cg fill='none' stroke='%23e8c67d' stroke-width='.8' opacity='.55'%3E%3Cpath d='M0 12a12 12 0 0 1 24 0M3 12a9 9 0 0 1 18 0M6 12a6 6 0 0 1 12 0M9 12a3 3 0 0 1 6 0'/%3E%3C/g%3E%3C/svg%3E");position:relative;max-width:560px;margin:0 auto;padding:22px 16px 26px;border-radius:24px;overflow:hidden;isolation:isolate;border:1px solid #b7975a80;box-shadow:0 20px 50px #03071399}
+.wheel-scene:before{content:"";position:absolute;inset:0;z-index:-2;background:url('assets/moon-temple.png') 70% 30%/cover no-repeat;filter:saturate(1.1)}
+.wheel-scene:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 55%,#0b1120cc 0%,#0b1120e6 45%,#0b1120f5 80%),linear-gradient(180deg,#0b112099,#0b1120)}
+.wheel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.wheel-head h1{margin:0;font:700 clamp(38px,10vw,52px)/1 Georgia,serif;letter-spacing:-1px;background:linear-gradient(180deg,#fff3c4,#e8c67d 45%,#b7883f);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 2px 14px #e8c67d33}
+.wheel-head p{margin:6px 0 0;color:#d4dfef;font-size:16px}
+.wheel-pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.wpill{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #c99a4f;border-radius:99px;padding:6px 12px;background:linear-gradient(180deg,#1c1a28,#120f1a);color:#ffe3a2;font:700 15px Georgia,serif;box-shadow:inset 0 0 0 2px #0b1120,0 0 12px #e8c67d22}
+.wpill-ic{color:#e8c67d;font-size:18px}.wpill.xp{color:#d1f6ff}
+.wtiers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:18px 0 8px}
+.wtier{position:relative;display:grid;gap:1px;justify-items:center;padding:9px 2px 16px;border-radius:12px;border:1.5px solid #9d7a3e;background:var(--wave) bottom/24px 12px repeat-x,linear-gradient(180deg,#1d1b2c,#121423);color:#e8c67d;font-family:Georgia,serif}
+.wtier span{font-size:13px}.wtier b{font-size:17px;color:#fff3dc}
+.wtier.sel{border-color:#5de6c7;box-shadow:0 0 0 1px #5de6c7,0 0 18px #5de6c766;color:#a6f4d6}
+.wtier.done{opacity:.55}.wtier.done::after{content:"✓";position:absolute;top:3px;right:6px;color:#5de6c7;font-size:12px}
+.wtier-label{display:flex;align-items:center;justify-content:center;gap:8px;color:#cfd8e6;font-size:13px;margin-bottom:4px}
+.wtier-label:before,.wtier-label:after{content:"";width:46px;height:1px;background:linear-gradient(90deg,transparent,#e8c67d)}.wtier-label:after{transform:scaleX(-1)}
+.wtier-label span{color:#e8c67d;font:700 16px Georgia,serif}
+.wheel-scene .wheel-wrap{width:min(92vw,470px);margin:0 auto}
+.wheel-scene .wheel-wrap svg{filter:none}
+.wheel-scene .bulb{fill:url(#gStud)}
+.wheel-scene .wheel-wrap.idle .bulb{animation:none}
+.wheel-scene .wheel-wrap.spinning .bulb{animation:studGlint .3s steps(1) infinite}.wheel-scene .wheel-wrap.spinning .bulb:nth-child(even){animation-delay:.15s}
+@keyframes studGlint{0%{opacity:1}50%{opacity:.35}}
+.wheel-cta{position:relative;display:flex;width:100%;max-width:440px;margin:14px auto 18px;justify-content:center;align-items:center;min-height:66px;border-radius:99px;border:2px solid #fff0c2;background:var(--wave) left bottom/24px 12px repeat-x,linear-gradient(180deg,#fbe6a8,#e2b867 50%,#b9873e);color:#1d1406;font:700 clamp(22px,6vw,28px) Georgia,serif;box-shadow:0 0 0 3px #7a5520,0 0 26px #e8c67d55,0 10px 24px #0008}
+.wheel-cta:not(:disabled):hover{filter:brightness(1.07)}.wheel-cta:not(:disabled):active{transform:translateY(2px)}
+.wheel-cta:disabled{filter:grayscale(.7) brightness(.7);cursor:default;font-size:20px}
+.wodds{background:linear-gradient(145deg,#19243aee,#111b2dee);margin:0}
+@media(prefers-reduced-motion:reduce){.wheel-scene .wheel-wrap.spinning .bulb{animation:none}}
+.wheel-scene:after{background:radial-gradient(ellipse 70% 45% at 50% 58%,#0b1120d9 0%,#0b1120b3 55%,#0b112033 100%),linear-gradient(180deg,#0b112040 0%,#0b112000 30%,#0b1120cc 88%,#0b1120 100%)}
+.wheel-scene:before{background-position:62% 22%;background-size:auto 115%}

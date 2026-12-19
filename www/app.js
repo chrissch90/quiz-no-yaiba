@@ -543,39 +543,66 @@ const WHEEL=[
  {cost:50,segs:[WN(15),{t:'c',v:25,w:12},WN(15),{t:'x',v:50,w:11},WN(15),{t:'c',v:60,w:9},{t:'l',v:3,w:8},{t:'c',v:120,w:6},{t:'i',w:6},{t:'c',v:250,w:3}]}
 ];
 const WHEEL_ITEM_CAP=[0,150,250,450,Infinity];
-const WCOL={n:['#1b2440','#222c4c'],c:['#c99a4f','#e0b566','#b8873c','#d6a85a'],x:['#2f8f7c','#3aa58f','#277a6a'],i:['#7a55b8'],l:['#3b6fb8']};
+const WCOL={n:['#1e2850','#1e2850'],c:['#e0b566','#e0b566','#e0b566','#e0b566'],x:['#14806f','#14806f','#14806f'],i:['#7a55b8'],l:['#3b6fb8']};
 let wheelPreview=null,wheelRot=0,wheelBusy=false;
 function wheelState(){if(!progress.wheel||typeof progress.wheel!=='object')progress.wheel={day:'',spins:0};const w=progress.wheel;if(w.day!==today()){w.day=today();w.spins=0}return w}
 function wheelLayout(tier){let a=0,ci=0,xi=0,ni=0;return WHEEL[tier].segs.map(s=>{const deg=s.w*3.6,o={...s,a0:a,a1:a+deg,mid:a+deg/2};a+=deg;o.col=s.t==='n'?WCOL.n[ni++%2]:s.t==='c'?WCOL.c[ci++%4]:s.t==='x'?WCOL.x[xi++%3]:s.t==='l'?WCOL.l[0]:WCOL.i[0];return o})}
 function wheelArc(r,a0,a1){const p=a=>{const t=(a-90)*Math.PI/180;return [(r*Math.cos(t)).toFixed(2),(r*Math.sin(t)).toFixed(2)]};const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M0 0 L${x0} ${y0} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}Z`}
 const wheelShort=s=>s.t==='l'?(s.v>=3?'ATEM VOLL':'+1 ATEM'):s.t==='n'?'NIETE':s.t==='c'?`${s.v} 月`:s.t==='x'?`${s.v} XP`:'★ ITEM';
 const wheelLabel=s=>s.t==='l'?(s.v>=3?'Atem voll aufgefüllt':'+1 Atem'):s.t==='n'?'Niete':s.t==='c'?`${s.v} Mondmünzen`:s.t==='x'?`${s.v} XP`:'Zufälliger Gegenstand';
+const WAVE_DEFS=`<pattern id="wWave" width="16" height="8" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff3c4" stroke-width=".7"><path d="M0 8a8 8 0 0 1 16 0M2 8a6 6 0 0 1 12 0M4 8a4 4 0 0 1 8 0M6 8a2 2 0 0 1 4 0"/></g></pattern>
+<pattern id="wWaveGold" width="10" height="5" patternUnits="userSpaceOnUse"><g fill="none" stroke="#e8c67d" stroke-width=".55"><path d="M0 5a5 5 0 0 1 10 0M1.6 5a3.4 3.4 0 0 1 6.8 0M3.2 5a1.8 1.8 0 0 1 3.6 0"/></g></pattern>`;
 function wheelPage(){
   const w=wheelState(),cur=Math.min(w.spins,4),sel=wheelPreview===null?cur:wheelPreview,t=WHEEL[sel],segs=wheelLayout(sel),done=w.spins>=5;
   const nW=segs.filter(s=>s.t==='n').reduce((a,s)=>a+s.w,0);
   const groups={};segs.forEach(s=>{const k=s.t+(s.v||'');(groups[k]=groups[k]||{s,w:0,col:s.col}).w+=s.w});
   const g=Object.values(groups).sort((a,b)=>(a.s.t==='n')-(b.s.t==='n')||b.w-a.w);
   let btn;
-  if(done)btn='<button class="spin-btn" id="wheelSpin" disabled>☽ Morgen wieder drehen</button>';
-  else if(sel!==cur)btn=`<button class="spin-btn" data-tier="${cur}">Zurück zu Dreh ${cur+1}</button>`;
-  else if(progress.coins<t.cost)btn=`<button class="spin-btn" id="wheelSpin" disabled>Noch ${t.cost-progress.coins} ${COIN} zu wenig</button>`;
-  else btn=`<button class="spin-btn" id="wheelSpin">${t.cost?`Drehen · ${COIN} ${t.cost}`:'Kostenlos drehen'}</button>`;
-  let bulbs='';for(let i=0;i<24;i++){const a=i*15*Math.PI/180;bulbs+=`<circle class="bulb" cx="${(108*Math.sin(a)).toFixed(2)}" cy="${(-108*Math.cos(a)).toFixed(2)}" r="3.4"/>`}
-  return `<div class="page-heading"><span class="eyebrow">GLÜCKSRAD</span><h1>Das Mond-Glücksrad</h1><p>${done?'Heute hast du alle 5 Drehs genutzt.':`Heute: Dreh ${w.spins+1} von 5. Der erste Dreh am Tag ist kostenlos.`}</p></div>
-<div class="wheel-page">
-<nav class="tiers" aria-label="Drehstufen">${WHEEL.map((x,i)=>`<button class="tier ${i===sel?'sel':''} ${i<w.spins?'done':''} ${i===w.spins&&!done?'next':''}" data-tier="${i}" aria-pressed="${i===sel}"><span>Dreh ${i+1}</span><b>${x.cost||'frei'}</b></button>`).join('')}</nav>
-<div class="wheel-wrap idle" id="wheelWrap"><svg viewBox="-120 -124 240 244" role="img" aria-label="Glücksrad, Stufe ${sel+1}">
-<defs><radialGradient id="wRim" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".5" stop-color="#c99a4f"/><stop offset="1" stop-color="#6b4a1e"/></radialGradient><radialGradient id="wHub" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#3b4a86"/><stop offset="1" stop-color="#121a33"/></radialGradient><radialGradient id="wShine" cx=".35" cy=".25" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-<circle r="112" fill="url(#wRim)"/><circle r="104" fill="#1a1208"/>
-<g id="wheelDisc" transform="rotate(${wheelRot.toFixed(2)})">${segs.map(s=>`<path d="${wheelArc(100,s.a0,s.a1)}" fill="${s.col}" stroke="#0b1120" stroke-width="1.2"/><text class="seg-label ${s.t==='c'?'dark':''}" transform="rotate(${s.mid.toFixed(2)}) translate(0 -62) rotate(-90)" text-anchor="middle" dominant-baseline="middle" font-size="${s.w<5?8.5:10.5}">${wheelShort(s)}</text>`).join('')}<circle r="100" fill="none" stroke="#e8c67d" stroke-width="1.5" stroke-opacity=".7"/></g>
-<circle r="101" fill="url(#wShine)" pointer-events="none"/><g class="bulbs">${bulbs}</g>
-<circle r="22" fill="url(#wHub)" stroke="#e8c67d" stroke-width="3"/><text y="8" text-anchor="middle" font-size="22" font-family="Georgia,serif" fill="#ffe3a2">月</text>
-<path class="pointer" d="M0 -96 L-11 -122 Q0 -128 11 -122Z" fill="#e9859b" stroke="#fff2f5" stroke-width="2"/></svg></div>
+  if(done)btn='<button class="wheel-cta" id="wheelSpin" disabled>☽ Morgen wieder drehen</button>';
+  else if(sel!==cur)btn=`<button class="wheel-cta" data-tier="${cur}">Zurück zu Dreh ${cur+1}</button>`;
+  else if(progress.coins<t.cost)btn=`<button class="wheel-cta" id="wheelSpin" disabled>Noch ${t.cost-progress.coins} 月 zu wenig</button>`;
+  else btn=`<button class="wheel-cta" id="wheelSpin">${t.cost?`Drehen · ${t.cost} 月`:'Kostenlos drehen'}</button>`;
+  const fill={n:'url(#gNavy)',c:'url(#gGold)',x:'url(#gTeal)',l:'url(#gBlue)',i:'url(#gViolet)'};
+  const ink={n:'#f7f3ed',c:'#2a1c08',x:'#f7f3ed',l:'#f7f3ed',i:'#f7f3ed'};
+  const label=s=>s.t==='n'?'NIETE':s.t==='c'?`${s.v} 月`:s.t==='x'?`${s.v} XP`:s.t==='l'?(s.v>=3?'ATEM VOLL':'+1 ATEM'):'★ ITEM';
+  const segSvg=segs.map(s=>{const narrow=s.w<6,flip=s.mid>95&&s.mid<265,fs=narrow?(s.w<4?9:10.5):s.t==='n'?14:15;
+    return `<path d="${wheelArc(100,s.a0,s.a1)}" fill="${fill[s.t]}" stroke="#c99a4f" stroke-width="1.6"/>
+<path d="${wheelArc(100,s.a0,s.a1)}" fill="url(#wWave)" opacity="${s.t==='c'?.16:.12}" clip-path="url(#wOuter)"/>
+<text transform="rotate(${s.mid.toFixed(2)}) translate(0 -64) ${narrow?'rotate(-90)':flip?'rotate(180)':''}" text-anchor="middle" dominant-baseline="middle" font-family="Georgia,serif" font-weight="700" font-size="${fs}" fill="${ink[s.t]}" ${s.t==='c'?'':'style="text-shadow:0 1px 2px #0008"'}>${label(s)}</text>`}).join('');
+  let studs='';for(let i=0;i<12;i++){const a=(i*30+15)*Math.PI/180;studs+=`<circle class="bulb" cx="${(106*Math.sin(a)).toFixed(2)}" cy="${(-106*Math.cos(a)).toFixed(2)}" r="3.6" fill="url(#gStud)"/>`}
+  return `<section class="wheel-scene">
+<div class="wheel-head"><div><h1>Glücksrad</h1><p>${done?'Heute alle 5 Drehs genutzt':`Heute: Dreh ${w.spins+1} von 5`}</p></div>
+<div class="wheel-pills"><span class="wpill"><span class="wpill-ic">☾</span>${progress.coins} 月</span><span class="wpill xp"><svg viewBox="0 0 20 24" width="16" height="19" aria-hidden="true"><path d="M10 1C12 7 18 9 17 16a7 7 0 0 1-14 0C3 11 7 9 7 5c2 2 3 4 3 4S12 5 10 1Z" fill="#5de6c7"/><path d="M10 12c1 3 4 4 3 7a3 3 0 0 1-6 0c0-2 2-3 3-7Z" fill="#d1f6ff"/></svg>${progress.xp} XP</span></div></div>
+<nav class="wtiers" aria-label="Drehstufen">${WHEEL.map((x,i)=>`<button class="wtier ${i===sel?'sel':''} ${i<w.spins?'done':''}" data-tier="${i}" aria-pressed="${i===sel}"><span>Dreh ${i+1}</span><b>${x.cost?x.cost+' 月':'frei'}</b></button>`).join('')}</nav>
+<div class="wtier-label"><span>月</span> Mondmünzen</div>
+<div class="wheel-wrap idle" id="wheelWrap"><svg viewBox="-130 -136 260 266" role="img" aria-label="Glücksrad, Stufe ${sel+1}">
+<defs>${WAVE_DEFS}
+<radialGradient id="gGold" cx=".5" cy=".9" r=".95" fx=".5" fy=".75"><stop offset="0" stop-color="#fff0c2"/><stop offset=".45" stop-color="#e9c477"/><stop offset="1" stop-color="#b7883f"/></radialGradient>
+<radialGradient id="gTeal" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#2fb9a0"/><stop offset=".6" stop-color="#14806f"/><stop offset="1" stop-color="#0b4e46"/></radialGradient>
+<radialGradient id="gNavy" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#2a3460"/><stop offset="1" stop-color="#121a36"/></radialGradient>
+<radialGradient id="gBlue" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#4f8fd8"/><stop offset="1" stop-color="#1f4a86"/></radialGradient>
+<radialGradient id="gViolet" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#a582e6"/><stop offset="1" stop-color="#5a3c99"/></radialGradient>
+<linearGradient id="gRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".35" stop-color="#d9ab5c"/><stop offset=".6" stop-color="#8a6327"/><stop offset="1" stop-color="#f3d38c"/></linearGradient>
+<radialGradient id="gStud" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fffbe6"/><stop offset=".5" stop-color="#e2b866"/><stop offset="1" stop-color="#7a5520"/></radialGradient>
+<radialGradient id="gHub" cx=".5" cy=".5" r=".5"><stop offset=".72" stop-color="#0b1120"/><stop offset="1" stop-color="#1c2a4a"/></radialGradient>
+<clipPath id="wOuter"><path d="M0-100A100 100 0 1 1 0 100A100 100 0 1 1 0-100ZM0-74A74 74 0 1 0 0 74A74 74 0 1 0 0-74Z" clip-rule="evenodd"/></clipPath>
+<clipPath id="wHubClip"><circle r="26"/></clipPath>
+<filter id="wShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".65"/></filter>
+<filter id="wGlow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#5de6c7" flood-opacity=".8"/></filter></defs>
+<g filter="url(#wShadow)"><circle r="122" fill="url(#gRim)"/><circle r="117" fill="#120d06"/><circle r="117" fill="url(#wWaveGold)" opacity=".55"/><circle r="111" fill="none" stroke="url(#gRim)" stroke-width="3"/><circle r="122" fill="none" stroke="#5a3d14" stroke-width="1"/></g>
+<g id="wheelDisc" transform="rotate(${wheelRot.toFixed(2)})">${segSvg}<circle r="100" fill="none" stroke="#e8c67d" stroke-width="2"/></g>
+<g class="bulbs">${studs}</g>
+<circle r="34" fill="url(#gRim)"/><circle r="30" fill="url(#gHub)" filter="url(#wGlow)"/>
+<image href="assets/icons/icon-192.png" x="-26" y="-26" width="52" height="52" clip-path="url(#wHubClip)" preserveAspectRatio="xMidYMid slice"/>
+<circle r="26" fill="none" stroke="#e8c67d" stroke-width="1.5"/>
+<g class="pointer"><path d="M0 -96 L-13 -126 L-5 -122 L0 -134 L5 -122 L13 -126 Z" fill="url(#gRim)" stroke="#5a3d14" stroke-width="1"/><g transform="translate(0 -120)">${[0,1,2,3,4].map(k=>`<circle cx="${(Math.cos(k*1.2566-1.57)*3).toFixed(2)}" cy="${(Math.sin(k*1.2566-1.57)*3).toFixed(2)}" r="2.4" fill="#fff3c4"/>`).join('')}<circle r="1.6" fill="#b7883f"/></g></g>
+<g transform="translate(0 117)">${[0,1,2,3,4].map(k=>`<circle cx="${(Math.cos(k*1.2566-1.57)*4).toFixed(2)}" cy="${(Math.sin(k*1.2566-1.57)*4).toFixed(2)}" r="3.2" fill="url(#gRim)"/>`).join('')}<circle r="2" fill="#7a5520"/></g>
+</svg></div>
 ${btn}
-<article class="card odds"><h3>Stufe ${sel+1} · ${t.cost?t.cost+' Mondmünzen':'kostenlos'}</h3><p class="empty">Niete: ${nW} % · Gewinn: ${100-nW} %</p>
+<article class="card odds wodds"><h3>Stufe ${sel+1} · ${t.cost?t.cost+' Mondmünzen':'kostenlos'}</h3><p class="empty">Niete: ${nW} % · Gewinn: ${100-nW} %</p>
 <div class="odds-bar">${segs.map(s=>`<i style="width:${s.w}%;background:${s.col}"></i>`).join('')}</div>
 <div class="odds-list">${g.map(x=>`<div class="odds-item"><i style="background:${x.col}"></i><span>${wheelLabel(x.s)}</span><b>${x.w} %</b></div>`).join('')}</div></article>
-</div>
+</section>
 <div class="overlay-res" id="wheelResult" hidden><div class="wres" id="wres" role="dialog" aria-modal="true" aria-labelledby="wresTitle"><div class="big" id="wresIcon"></div><h3 id="wresTitle"></h3><p id="wresText"></p><button class="primary" id="wheelOk">Weiter</button></div></div>`;
 }
 function spinWheel(){
@@ -583,7 +610,7 @@ function spinWheel(){
   const tier=w.spins,t=WHEEL[tier];if(progress.coins<t.cost)return;
   wheelBusy=true;progress.coins-=t.cost;w.spins++;save();
   const btn=document.getElementById('wheelSpin');if(btn){btn.disabled=true;btn.textContent='Das Rad dreht sich …'}
-  document.querySelectorAll('.tier').forEach(b=>b.disabled=true);
+  document.querySelectorAll('.wtier').forEach(b=>b.disabled=true);
   const segs=wheelLayout(tier);let r=Math.random()*100,win=segs[segs.length-1];for(const s of segs){if((r-=s.w)<0){win=s;break}}
   const off=win.a0+(win.a1-win.a0)*(.18+Math.random()*.64),start=wheelRot,base=((start%360)+360)%360,delta=(360-off-base+720)%360,end=start+(5+Math.floor(Math.random()*2))*360+delta;
   const disc=document.getElementById('wheelDisc'),wrap=document.getElementById('wheelWrap');if(wrap)wrap.className='wheel-wrap spinning';
