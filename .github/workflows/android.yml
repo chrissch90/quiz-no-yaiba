@@ -37,9 +37,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-        id: android
-
       - name: App bauen und signieren
         id: build
         run: bash scripts/build-android.sh 2>&1 | tee build.log; exit ${PIPESTATUS[0]}

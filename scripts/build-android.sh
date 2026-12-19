@@ -3,7 +3,11 @@
 set -euxo pipefail
 RUN="${GITHUB_RUN_NUMBER:-1}"
 node --version; npm --version; java -version 2>&1 | head -n 1
-echo "ANDROID_HOME=${ANDROID_HOME:-}"
+export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME" || true
+SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)
+if [ -n "$SDKM" ]; then yes | "$SDKM" --licenses >/dev/null || true; fi
 
 npm install --no-audit --no-fund
 npm test
