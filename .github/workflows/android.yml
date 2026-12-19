@@ -12,6 +12,7 @@ on:
       - assets/**
       - android-signing/**
       - .github/workflows/android.yml
+      - scripts/build-android.sh
 
 permissions:
   contents: write
@@ -23,59 +24,50 @@ jobs:
       KS_PASS: lXN5sAFNOOWgFIa8TQGAItNc
     steps:
       - uses: actions/checkout@v4
+        id: checkout
 
       - uses: actions/setup-node@v4
+        id: node
         with:
           node-version: 22
 
       - uses: actions/setup-java@v4
+        id: java
         with:
           distribution: temurin
           java-version: 21
 
       - uses: android-actions/setup-android@v3
+        id: android
 
-      - name: Abhängigkeiten installieren
-        run: npm install
+      - name: App bauen und signieren
+        id: build
+        run: bash scripts/build-android.sh 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
-      - name: Logiktests
-        run: npm test
-
-      - name: Android-Projekt anlegen
-        run: npx cap add android
-
-      - name: Versionsnummer setzen
+      - name: Bauprotokoll ins Repo schreiben
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
         run: |
-          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
-          grep -E "versionCode|versionName" android/app/build.gradle
-
-      - name: App-Icon und Startbild erzeugen
-        run: npx @capacitor/assets generate --android --iconBackgroundColor "#0b1120" --iconBackgroundColorDark "#0b1120" --splashBackgroundColor "#0b1120" --splashBackgroundColorDark "#0b1120"
-
-      - name: Web-Dateien übernehmen
-        run: npx cap sync android
-
-      - name: APK bauen
-        working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: APK signieren
-        run: |
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          echo "Build-Tools: $BT"
-          UNSIGNED=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          "$BT/zipalign" -p -f 4 "$UNSIGNED" aligned.apk
-          "$BT/apksigner" sign --ks android-signing/release.keystore --ks-pass env:KS_PASS --ks-key-alias quiz --key-pass env:KS_PASS --out quiz-no-yaiba.apk aligned.apk
-          "$BT/apksigner" verify --print-certs quiz-no-yaiba.apk | head -n 3
+          touch build.log
+          { echo; echo "=== Schritte ==="; echo "$STEPS"; } >> build.log
+          mkdir -p /tmp/logrepo && cp build.log /tmp/logrepo/build.log
+          cd /tmp/logrepo
+          git init -q && git checkout -q -b build-logs
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          echo "Lauf ${{ github.run_number }} – ${{ job.status }}" > STATUS.txt
+          git add -A && git commit -q -m "Bauprotokoll Lauf ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-logs
 
       - name: APK zum Herunterladen ablegen
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: quiz-no-yaiba-apk
           path: quiz-no-yaiba.apk
 
       - name: Als Release bereitstellen
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-${{ github.run_number }}
