@@ -36,7 +36,7 @@ function rankIndex(){let i=0;ranks.forEach((x,k)=>{if(progress.xp>=x.min)i=k});r
 function rankPct(i){const r=ranks[i],n=ranks[i+1];return n?Math.max(0,Math.min(1,(progress.xp-r.min)/(n.min-r.min))):1}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const save=()=>{try{localStorage.setItem('quiz-no-yaiba-v1',JSON.stringify(progress))}catch{} updateHeader()};
-function updateHeader(){const av=document.querySelector('.topbar .avatar');if(av)av.innerHTML=avatarSVG(progress.avatar,{view:'33 16 54 54',w:44,h:44,label:'Mein Profil'});document.getElementById('headerName').textContent='Willkommen, '+progress.name+'!';document.getElementById('headerXp').textContent=progress.xp;const hc=document.getElementById('headerCoins');if(hc)hc.textContent=progress.coins??0}
+function updateHeader(){const av=document.querySelector('.topbar .avatar');if(av)av.innerHTML=avatarSVG(progress.avatar,{view:'33 16 54 54',w:44,h:44,label:'Mein Profil'});document.getElementById('headerName').textContent='Willkommen, '+progress.name+'!';document.getElementById('headerXp').textContent=progress.xp;const hc=document.getElementById('headerCoins');if(hc)hc.textContent=progress.coins??0;if(typeof updateLifePill==='function')updateLifePill()}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function cat(id){return categories.find(c=>c.id===id)}
 function today(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
@@ -73,6 +73,7 @@ function pickExam(){return shuffle(categories).slice(0,5).map(c=>shuffle(data.fi
 function start(mode,category){
   clearInterval(tick);
   if(mode==='exam'&&!examAvailable())return;
+  if(LIFE_MODES.includes(mode)){syncLives();if(progress.lives<=0){noLivesDialog();return}}
   let available=category?data.filter(q=>q.cat===category):data;
   let selected=shuffle(available).slice(0,5);
   if(mode==='daily'){const seed=today().split('-').reduce((a,b)=>a*31+Number(b),17),pick=[];for(let k=0;pick.length<5&&k<60;k++){const q=data[(seed+k*37)%data.length];if(!pick.includes(q))pick.push(q)}selected=pick}
@@ -93,7 +94,7 @@ const roundName=duel?'Mond-Rivale':exam?'Abschlussprüfung':active.mode==='daily
 const roundIcon=duel?'☾':exam?'試':active.mode==='daily'?'☽':active.category?cat(active.category).icon:'✦';
 const anim=!active.animDone;active.animDone=true;
 const fx=answered?(valid?'hit':'miss'):(anim?'enter':'');
-const fb=answered?(active.wasSkip?'⤼ Übersprungen – zählt als richtig.':valid?'✓ Richtig!':active.chosen===null?'Zeit abgelaufen!':'Leider falsch!'):'';
+const fb=answered?(active.wasSkip?'⤼ Übersprungen – zählt als richtig.':valid?'✓ Richtig!':active.chosen===null?(active.lostTimeout?'Zeit abgelaufen! −1 Atem':'Zeit abgelaufen!'):'Leider falsch!'):'';
 return `<section class="quiz-shell qd"><div class="quiz-header"><button class="ghost" data-nav="${duel?'duel':exam?'arena':'home'}">✕ &nbsp; Runde verlassen</button><span class="timer ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="timer" role="timer" aria-live="off"><span class="timer-clock" aria-hidden="true">◷</span> <b id="timerSeconds">${active.seconds} s</b></span></div>
 <div class="vs-bar"><div class="vs-side"><span class="player-icon av-icon">${avatarSVG(progress.avatar,{view:'33 16 54 54',w:40,h:40})}</span><div class="vs-info"><b>${esc(progress.name)}</b>${dots(active.results)}</div></div><div class="vs-mid"><small>Frage ${active.index+1} / 5</small><strong>${duel?active.score+' : '+active.rival:active.score+' ✓'}</strong></div><div class="vs-side right"><div class="vs-info"><b>${esc(roundName)}</b>${duel?dots(active.rivalResults,true):exam?'<small>4 von 5 zum Bestehen</small>':'<small>5 Fragen · 15 s</small>'}</div><span class="player-icon">${roundIcon}</span></div></div>
 <article class="q-card ${fx}" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}"><span class="q-cat"><span aria-hidden="true">${c.icon}</span> ${c.name}</span><h1 class="question">${esc(q.q)}</h1>${answered?`<div class="q-feedback ${valid?'ok':'bad'}"><b>${fb}</b> ${esc(q.info)}</div>`:''}<div class="countdown-track ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="countdownTrack" aria-hidden="true"><i id="countdownFill" style="width:${active.seconds/QUESTION_SECONDS*100}%"></i></div></article>
@@ -139,6 +140,8 @@ function answer(i){
   active.results[active.index]=ok;
   progress.streak=ok?(progress.streak||0)+1:0;progress.bestStreak=Math.max(progress.bestStreak||0,progress.streak);
   if(!ok)zap();
+  active.lostTimeout=false;
+  if(active.chosen===null&&LIFE_MODES.includes(active.mode)){active.lostTimeout=loseLife();if(active.lostTimeout){active.livesLost=(active.livesLost||0)+1;save()}}
   rivalMove(q);
   sound.effect(active.chosen===null?'timeout':ok?'correct':'wrong');
   render();
@@ -164,17 +167,22 @@ function next(){if(typeof clearTimeout==='function')clearTimeout(autoNext);if(!a
 function finish(){
   if(active.finalized)return;active.finalized=true;
   if(active.mode==='exam'){finishExam();return}
-  const s=active.score,duelWin=active.mode==='duel'&&s>active.rival;
-  active.earned=s*10+5;
-  active.coins=(s-active.skipped)*2+5+(s===5?5:0)+(duelWin?10:0);
-  if(active.mode==='daily'&&progress.daily!==today()){active.earned+=15;active.coins+=15;progress.daily=today();progress.dailyCount=(progress.dailyCount||0)+1}
+  const s=active.score,duelWin=active.mode==='duel'&&s>active.rival,rankBefore=rankIndex(),rw=[],real=s-active.skipped;
+  if(s>0)rw.push({label:`${s} richtig`,xp:s*10,coins:real*2});
+  if(s>0)rw.push({label:'Runde abgeschlossen',xp:5,coins:5});
+  if(s===5)rw.push({label:'Alle 5 richtig',xp:0,coins:5});
+  if(duelWin)rw.push({label:'Duell gewonnen',xp:0,coins:10});
+  if(active.mode==='daily'&&progress.daily!==today()&&s>0){rw.push({label:'Tagesmission erfüllt',xp:15,coins:15});progress.daily=today();progress.dailyCount=(progress.dailyCount||0)+1}
+  active.rewards=rw;active.earned=rw.reduce((a,r)=>a+r.xp,0);active.coins=rw.reduce((a,r)=>a+r.coins,0);
   progress.coins+=active.coins;progress.xp+=active.earned;progress.rounds++;progress.correct+=s;progress.total+=5;
   if(s===5)progress.perfect++;if(duelWin)progress.wins++;
+  active.roundLifeLost=false;if(s<3&&LIFE_MODES.includes(active.mode)){active.roundLifeLost=loseLife();if(active.roundLifeLost)active.livesLost=(active.livesLost||0)+1}
+  active.rankUp=rankIndex()>rankBefore;if(active.rankUp)gainLives(LIFE_MAX);
   if(active.mode==='category'&&active.category&&!progress.catsPlayed.includes(active.category))progress.catsPlayed.push(active.category);
   progress.history.unshift({label:active.mode==='duel'?'Quiz-Duell':active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz',score:s});progress.history=progress.history.slice(0,10);
   save();page='result';sound.effect('finish');render();
+  if(active.rankUp&&typeof setTimeout==='function')setTimeout(()=>toast(`✦ Rangaufstieg: ${ranks[rankIndex()].name}! Atem voll aufgefüllt.`),600);
 }
-/* ---------- Freischaltung der Online-Arena ---------- */
 function examState(){if(!progress.exam||typeof progress.exam!=='object')progress.exam={passed:false,day:'',fails:0};const e=progress.exam;if(e.day!==today()){e.day=today();e.fails=0}return e}
 function trainingReqs(){return [
   {label:'10 Quizrunden spielen',cur:Math.min(progress.rounds,10),goal:10},
@@ -189,22 +197,13 @@ function finishExam(){const e=examState(),ok=active.score>=4;active.examPassed=o
 function resultPage(){
   if(active.mode==='exam'){const e=examState(),ok=active.examPassed,left=3-e.fails;
     return `<section class="card result"><div class="result-icon">${ok?'門':'試'}</div><h1>${ok?'Prüfung bestanden!':'Noch nicht bestanden'}</h1><p>${ok?'Das Tor zur Online-Arena öffnet sich.':left>0?`Du brauchst 4 von 5 richtigen Antworten. Du hast heute noch ${left} ${left===1?'Versuch':'Versuche'}.`:'Für heute sind alle 3 Versuche verbraucht. Morgen kannst du es wieder versuchen.'}</p><div class="result-score"><div><b>${active.score}/5</b><small>Richtig</small></div></div><div class="result-actions">${!ok&&left>0?'<button class="primary" id="replay">Nochmal versuchen</button>':''}<button class="${ok||left<=0?'primary':'secondary'}" data-nav="arena">Zur Arena</button></div></section>`}
-  let title=active.mode==='duel'?active.score>active.rival?'Duell gewonnen!':active.score===active.rival?'Unentschieden!':'Gut gekämpft!':active.score===5?'Meisterleistung!':active.score>=3?'Stark gemacht!':'Training abgeschlossen!';
-  return `<section class="card result"><div class="result-icon">${active.score===5?'♛':'✦'}</div><h1>${title}</h1><p>${active.mode==='duel'?'Du '+active.score+' : '+active.rival+' Mond-Rivale. ':''}Jede Runde bringt dich deinem nächsten Rang näher.</p><div class="result-score"><div><b>${active.score}/5</b><small>Richtig</small></div><div><b>+${active.earned}</b><small>XP erhalten</small></div><div class="coin-score"><b>+${active.coins||0}</b><small>Mondmünzen</small></div></div><div class="result-actions"><button class="primary" id="replay">Nochmal spielen</button><button class="secondary" data-nav="home">Zum Dojo</button></div></section>`}
-function gateSVG(open,cls=''){
-  return `<svg class="gate-svg ${open?'open':'closed'} ${cls}" viewBox="0 0 200 170" role="img" aria-label="${open?'Geöffnetes Tor zur Online-Arena':'Versiegeltes Tor zur Online-Arena'}">
-<defs><radialGradient id="gateGlow" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#bff6ff"/><stop offset=".45" stop-color="#5de6c7" stop-opacity=".55"/><stop offset="1" stop-color="#5de6c7" stop-opacity="0"/></radialGradient>
-<linearGradient id="gateWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a1f2c"/><stop offset=".5" stop-color="#9b3a4c"/><stop offset="1" stop-color="#4a1824"/></linearGradient>
-<linearGradient id="doorL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a3156"/><stop offset="1" stop-color="#3d4a86"/></linearGradient></defs>
-<ellipse cx="100" cy="160" rx="90" ry="8" fill="#000" fill-opacity=".4"/>
-<rect x="44" y="46" width="112" height="112" fill="url(#gateGlow)" class="gate-light"/>
-<g class="door door-l"><rect x="46" y="48" width="54" height="110" fill="url(#doorL)" stroke="#e8c67d" stroke-width="1.5"/><path d="M52 60h42M52 80h42M52 100h42M52 120h42M52 140h42" stroke="#e8c67d" stroke-opacity=".35"/><circle cx="93" cy="104" r="3" fill="#e8c67d"/></g>
-<g class="door door-r"><rect x="100" y="48" width="54" height="110" fill="url(#doorL)" stroke="#e8c67d" stroke-width="1.5"/><path d="M106 60h42M106 80h42M106 100h42M106 120h42M106 140h42" stroke="#e8c67d" stroke-opacity=".35"/><circle cx="107" cy="104" r="3" fill="#e8c67d"/></g>
-<g class="seal"><circle cx="100" cy="100" r="17" fill="#b8434f" stroke="#ffe3a2" stroke-width="2"/><text x="100" y="107" text-anchor="middle" font-size="19" font-family="Georgia,serif" fill="#ffe3a2">封</text></g>
-<rect x="30" y="40" width="12" height="122" fill="url(#gateWood)"/><rect x="158" y="40" width="12" height="122" fill="url(#gateWood)"/>
-<rect x="34" y="30" width="132" height="10" fill="url(#gateWood)"/>
-<path d="M14 18 Q100 4 186 18 L182 28 Q100 16 18 28Z" fill="#7a2f3f" stroke="#e8c67d" stroke-width="1.2"/>
-<rect x="90" y="24" width="20" height="16" fill="#1a2539" stroke="#e8c67d"/><text x="100" y="36" text-anchor="middle" font-size="10" font-family="Georgia,serif" fill="#ffe3a2">闘</text></svg>`;
+  const sc=active.score;
+  const title=active.mode==='duel'?(sc>active.rival?'Duell gewonnen!':sc===active.rival?'Unentschieden!':'Gut gekämpft!'):sc===5?'Meisterleistung!':sc>=3?'Stark gemacht!':sc===2?'Weiter üben!':'Nicht aufgeben!';
+  const icon=sc===5?'♛':sc>=3?'✦':'☽';
+  const lines=(active.rewards||[]).map(r=>`<li><span>${r.label}</span><b>${r.xp?'+'+r.xp+' XP':''}${r.xp&&r.coins?' · ':''}${r.coins?'+'+r.coins+' 月':''}</b></li>`).join('');
+  const lost=active.livesLost||0;
+  const lifeNote=lost?`<p class="life-note">${livesHtml()}<span>−${lost} Atem${active.roundLifeLost?' (weniger als 3 richtig)':''}</span></p>`:'';
+  return `<section class="card result"><div class="result-icon">${icon}</div><h1>${title}</h1><p>${active.mode==='duel'?'Du '+sc+' : '+active.rival+' Mond-Rivale. ':''}${sc===0?'Diesmal gab es keine Belohnung – beim nächsten Mal klappt es!':'Jede Runde bringt dich deinem nächsten Rang näher.'}</p><div class="result-score"><div><b>${sc}/5</b><small>Richtig</small></div><div><b>+${active.earned}</b><small>XP erhalten</small></div><div class="coin-score"><b>+${active.coins||0}</b><small>Mondmünzen</small></div></div>${lines?`<ul class="reward-list">${lines}</ul>`:''}${lifeNote}<div class="result-actions"><button class="primary" id="replay">Nochmal spielen</button><button class="secondary" data-nav="home">Zum Dojo</button></div></section>`
 }
 function arenaPage(){
   const e=examState(),open=e.passed,reqs=trainingReqs(),done=reqsDone();
@@ -228,7 +227,7 @@ function unlockScene(){
   o.querySelector('#unlockOk').focus();
 }
 function confetti(n){if(typeof document.createElement!=='function')return;const cols=['#e8c67d','#5de6c7','#c8a9ff','#e9859b','#93d4ff'];for(let i=0;i<n;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'vw';c.style.background=cols[i%5];c.style.setProperty('--dx',(Math.random()*160-80)+'px');c.style.setProperty('--r',(Math.random()*720)+'deg');c.style.animationDuration=(1.6+Math.random()*1.4)+'s';c.style.animationDelay=(Math.random()*.3)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3500)}}
-function resetProgress(){const name=progress.name,avatar=progress.avatar;progress={name,avatar,coins:400,econ:2,owned:[],xpScale:2,dailyCount:0,streak:0,bestStreak:0,catsPlayed:[],exam:{passed:false,day:'',fails:0},wheel:{day:'',spins:0},xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};progress.avatar=cleanAvatar(progress.avatar);save();render()}
+function resetProgress(){const name=progress.name,avatar=progress.avatar;progress={name,avatar,lives:LIFE_MAX,livesTs:Date.now(),coins:400,econ:2,owned:[],xpScale:2,dailyCount:0,streak:0,bestStreak:0,catsPlayed:[],exam:{passed:false,day:'',fails:0},wheel:{day:'',spins:0},xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};progress.avatar=cleanAvatar(progress.avatar);save();render()}
 document.addEventListener('click',e=>{
   const g=e.target.closest&&e.target.closest('[data-gate]');if(g){navigate('arena');return}
   const b=e.target.closest('button');if(!b)return;
@@ -238,6 +237,7 @@ document.addEventListener('click',e=>{
   if(b.id==='wheelSpin'){spinWheel();return}
   if(b.dataset.tier!==undefined){wheelPreview=+b.dataset.tier;keepScrollRender();return}
   if(b.id==='wheelOk'){document.getElementById('wheelResult')?.setAttribute('hidden','');keepScrollRender();return}
+  if(b.dataset.buylife){buyLife(b.dataset.buylife);return}
   if(b.dataset.buy){buyItem(b.dataset.buy);return}
   if(b.dataset.equip){equipItem(b.dataset.equip,true);return}
   if(b.dataset.unequip){equipItem(b.dataset.unequip,false);return}
@@ -404,7 +404,8 @@ function shopItemCard(it){
 function shopPage(){
   const items=SHOP.filter(i=>i.key===shopCat);
   return `<div class="page-heading"><span class="eyebrow">MONDLADEN</span><h1>Der Mondladen</h1><p>Gib deine Mondmünzen für neue Ausrüstung aus. Deine XP und dein Rang bleiben dabei erhalten.</p></div>
-<article class="card coin-card"><div class="coin-big">${COIN}</div><div><small>Dein Guthaben</small><b>${progress.coins} Mondmünzen</b><p>Pro richtige Antwort 10 · pro Runde 5 · 5/5 +15 · Duellsieg +15 · Tagesmission +20</p></div></article>
+<article class="card coin-card"><div class="coin-big">${COIN}</div><div><small>Dein Guthaben</small><b>${progress.coins} Mondmünzen</b><p>Pro richtige Antwort 2 · pro Runde 5 · 5/5 +5 · Duellsieg +10 · Tagesmission +15</p></div></article>
+${lifeShopCard()}
 <div class="shop-tabs" role="tablist">${SHOP_CATS.map(([k,n])=>`<button class="chip ${k===shopCat?'active':''}" role="tab" aria-selected="${k===shopCat}" data-shopcat="${k}">${n}</button>`).join('')}</div>
 <div class="shop-grid">${items.map(shopItemCard).join('')}</div>`;
 }
@@ -419,7 +420,7 @@ function buyItem(id){
   });
 }
 function equipItem(id,on){const it=SHOP.find(x=>x.id===id);if(!it||!owns(id))return;progress.avatar=cleanAvatar({...progress.avatar,[it.key]:on?it.val:DEFAULT_AV[it.key]});save();keepScrollRender()}
-function toast(msg){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+function toast(msg){if(typeof document.createElement!=='function')return;const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
 
 /* ---------- Charakterkarte ---------- */
 function charCard(){
@@ -535,20 +536,20 @@ function zap(){
 /* ---------- Glücksrad: 5 Drehs pro Tag, 1. Dreh kostenlos ---------- */
 const WN=w=>({t:'n',w});
 const WHEEL=[
- {cost:0,segs:[WN(15),{t:'c',v:2,w:14},WN(15),{t:'x',v:5,w:13},WN(14),{t:'c',v:5,w:10},{t:'x',v:10,w:9},{t:'c',v:10,w:5},{t:'x',v:15,w:5}]},
- {cost:5,segs:[WN(15),{t:'c',v:3,w:13},WN(15),{t:'x',v:10,w:12},WN(14),{t:'c',v:8,w:10},{t:'x',v:20,w:8},{t:'c',v:15,w:7},{t:'c',v:25,w:4},{t:'i',w:2}]},
- {cost:10,segs:[WN(15),{t:'c',v:5,w:12},WN(15),{t:'x',v:15,w:12},WN(14),{t:'c',v:12,w:10},{t:'x',v:30,w:8},{t:'c',v:25,w:7},{t:'c',v:50,w:4},{t:'i',w:3}]},
- {cost:20,segs:[WN(15),{t:'c',v:10,w:12},WN(15),{t:'x',v:20,w:11},WN(15),{t:'c',v:30,w:10},{t:'x',v:50,w:8},{t:'c',v:60,w:6},{t:'i',w:5},{t:'c',v:100,w:3}]},
- {cost:50,segs:[WN(15),{t:'c',v:25,w:12},WN(15),{t:'x',v:50,w:11},WN(15),{t:'c',v:60,w:9},{t:'x',v:100,w:8},{t:'c',v:120,w:6},{t:'i',w:6},{t:'c',v:250,w:3}]}
+ {cost:0,segs:[WN(15),{t:'c',v:2,w:14},WN(15),{t:'x',v:5,w:13},WN(14),{t:'c',v:5,w:10},{t:'x',v:10,w:9},{t:'c',v:10,w:5},{t:'l',v:1,w:5}]},
+ {cost:5,segs:[WN(15),{t:'c',v:3,w:13},WN(15),{t:'x',v:10,w:12},WN(14),{t:'c',v:8,w:10},{t:'l',v:1,w:8},{t:'c',v:15,w:7},{t:'c',v:25,w:4},{t:'i',w:2}]},
+ {cost:10,segs:[WN(15),{t:'c',v:5,w:12},WN(15),{t:'x',v:15,w:12},WN(14),{t:'c',v:12,w:10},{t:'l',v:1,w:8},{t:'c',v:25,w:7},{t:'c',v:50,w:4},{t:'i',w:3}]},
+ {cost:20,segs:[WN(15),{t:'c',v:10,w:12},WN(15),{t:'x',v:20,w:11},WN(15),{t:'c',v:30,w:10},{t:'l',v:3,w:8},{t:'c',v:60,w:6},{t:'i',w:5},{t:'c',v:100,w:3}]},
+ {cost:50,segs:[WN(15),{t:'c',v:25,w:12},WN(15),{t:'x',v:50,w:11},WN(15),{t:'c',v:60,w:9},{t:'l',v:3,w:8},{t:'c',v:120,w:6},{t:'i',w:6},{t:'c',v:250,w:3}]}
 ];
 const WHEEL_ITEM_CAP=[0,150,250,450,Infinity];
-const WCOL={n:['#1b2440','#222c4c'],c:['#c99a4f','#e0b566','#b8873c','#d6a85a'],x:['#2f8f7c','#3aa58f','#277a6a'],i:['#7a55b8']};
+const WCOL={n:['#1b2440','#222c4c'],c:['#c99a4f','#e0b566','#b8873c','#d6a85a'],x:['#2f8f7c','#3aa58f','#277a6a'],i:['#7a55b8'],l:['#3b6fb8']};
 let wheelPreview=null,wheelRot=0,wheelBusy=false;
 function wheelState(){if(!progress.wheel||typeof progress.wheel!=='object')progress.wheel={day:'',spins:0};const w=progress.wheel;if(w.day!==today()){w.day=today();w.spins=0}return w}
-function wheelLayout(tier){let a=0,ci=0,xi=0,ni=0;return WHEEL[tier].segs.map(s=>{const deg=s.w*3.6,o={...s,a0:a,a1:a+deg,mid:a+deg/2};a+=deg;o.col=s.t==='n'?WCOL.n[ni++%2]:s.t==='c'?WCOL.c[ci++%4]:s.t==='x'?WCOL.x[xi++%3]:WCOL.i[0];return o})}
+function wheelLayout(tier){let a=0,ci=0,xi=0,ni=0;return WHEEL[tier].segs.map(s=>{const deg=s.w*3.6,o={...s,a0:a,a1:a+deg,mid:a+deg/2};a+=deg;o.col=s.t==='n'?WCOL.n[ni++%2]:s.t==='c'?WCOL.c[ci++%4]:s.t==='x'?WCOL.x[xi++%3]:s.t==='l'?WCOL.l[0]:WCOL.i[0];return o})}
 function wheelArc(r,a0,a1){const p=a=>{const t=(a-90)*Math.PI/180;return [(r*Math.cos(t)).toFixed(2),(r*Math.sin(t)).toFixed(2)]};const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M0 0 L${x0} ${y0} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}Z`}
-const wheelShort=s=>s.t==='n'?'NIETE':s.t==='c'?`${s.v} 月`:s.t==='x'?`${s.v} XP`:'★ ITEM';
-const wheelLabel=s=>s.t==='n'?'Niete':s.t==='c'?`${s.v} Mondmünzen`:s.t==='x'?`${s.v} XP`:'Zufälliger Gegenstand';
+const wheelShort=s=>s.t==='l'?(s.v>=3?'ATEM VOLL':'+1 ATEM'):s.t==='n'?'NIETE':s.t==='c'?`${s.v} 月`:s.t==='x'?`${s.v} XP`:'★ ITEM';
+const wheelLabel=s=>s.t==='l'?(s.v>=3?'Atem voll aufgefüllt':'+1 Atem'):s.t==='n'?'Niete':s.t==='c'?`${s.v} Mondmünzen`:s.t==='x'?`${s.v} XP`:'Zufälliger Gegenstand';
 function wheelPage(){
   const w=wheelState(),cur=Math.min(w.spins,4),sel=wheelPreview===null?cur:wheelPreview,t=WHEEL[sel],segs=wheelLayout(sel),done=w.spins>=5;
   const nW=segs.filter(s=>s.t==='n').reduce((a,s)=>a+s.w,0);
@@ -599,7 +600,8 @@ function wheelDone(s,tier){
   let icon,title,text;
   if(s.t==='n'){icon='☁';title='Niete';text='Leider nichts gewonnen. Vielleicht beim nächsten Dreh!';sound.effect('wrong')}
   else if(s.t==='c'){progress.coins+=s.v;icon='月';title=`+${s.v} Mondmünzen`;text='Die Münzen liegen schon in deinem Beutel.'}
-  else if(s.t==='x'){progress.xp+=s.v;icon='✧';title=`+${s.v} XP`;text='Deine Figur kommt auf der Weltkarte ein Stück weiter.'}
+  else if(s.t==='x'){const rb=rankIndex();progress.xp+=s.v;icon='✧';title=`+${s.v} XP`;text='Deine Figur kommt auf der Weltkarte ein Stück weiter.';if(rankIndex()>rb){gainLives(LIFE_MAX);text+=' Rangaufstieg – dein Atem ist wieder voll!'}}
+  else if(s.t==='l'){const g=gainLives(s.v);if(g>0){icon='息';title=s.v>=3?'Atem voll!':'+1 Atem';text=s.v>=3?'Dein Atem ist vollständig aufgefüllt.':'Du kannst wieder kräftig durchatmen.'}else{const v=10+tier*5;progress.coins+=v;icon='月';title=`+${v} Mondmünzen`;text='Dein Atem war schon voll – dafür gibt es Münzen.'}}
   else{const pool=SHOP.filter(it=>!owns(it.id)&&it.price<=WHEEL_ITEM_CAP[tier]);
     if(pool.length){const it=pool[Math.floor(Math.random()*pool.length)];progress.owned.push(it.id);icon='★';title='Gegenstand gewonnen!';text=`„${it.name}“ gehört jetzt dir. Du kannst ihn im Profil anlegen.`}
     else{const v=WHEEL[tier].cost*3;progress.coins+=v;icon='月';title=`+${v} Mondmünzen`;text='Du hast schon alle Gegenstände dieser Stufe – dafür gibt es Münzen.'}}
@@ -618,4 +620,50 @@ function homeExtras(){
 }
 function mapGate(P){const p=P[1],open=arenaOpen(),x=300,y=p.y-6;
   return `<g data-gate class="map-gate" role="link" tabindex="0" aria-label="${open?'Online-Arena, geöffnet':'Online-Arena, versiegelt'}" transform="translate(${x-26} ${y-40})"><ellipse cx="26" cy="46" rx="30" ry="7" fill="#000" fill-opacity=".45"/>${open?'<ellipse cx="26" cy="26" rx="30" ry="26" fill="#5de6c7" fill-opacity=".18"/>':''}<rect x="4" y="8" width="5" height="38" fill="#9b3a4c"/><rect x="43" y="8" width="5" height="38" fill="#9b3a4c"/><path d="M-2 4 Q26 -2 54 4 L52 9 Q26 4 0 9Z" fill="#7a2f3f" stroke="#e8c67d" stroke-width=".8"/><rect x="2" y="12" width="48" height="4" fill="#7a2f3f"/>${open?'<rect x="10" y="17" width="32" height="29" fill="#bff6ff" fill-opacity=".55"/>':'<rect x="10" y="17" width="32" height="29" fill="#2a3156" stroke="#e8c67d" stroke-width=".8"/><circle cx="26" cy="31" r="7" fill="#b8434f" stroke="#ffe3a2"/><text x="26" y="34.5" text-anchor="middle" font-size="8.5" font-family="Georgia,serif" fill="#ffe3a2">封</text>'}<text x="26" y="60" text-anchor="middle" class="map-label" font-size="10.5" font-weight="700" fill="${open?'#a6f4d6':'#e9859b'}">${open?'Arena offen':'Arena'}</text></g>`}
+/* ---------- Atem (Leben): 3 Stück, 1 kommt alle 10 Minuten zurück ---------- */
+const LIFE_MAX=3,LIFE_MS=10*60*1000,LIFE_PRICE={one:40,full:100};
+const LIFE_MODES=['category','mixed','daily','duel'];
+if(typeof progress.lives!=='number'||!isFinite(progress.lives))progress.lives=LIFE_MAX;
+if(typeof progress.livesTs!=='number')progress.livesTs=Date.now();
+function syncLives(){
+  progress.lives=Math.max(0,Math.min(LIFE_MAX,progress.lives|0));
+  if(progress.lives>=LIFE_MAX){progress.livesTs=Date.now();return}
+  const gain=Math.floor((Date.now()-progress.livesTs)/LIFE_MS);
+  if(gain>0){progress.lives=Math.min(LIFE_MAX,progress.lives+gain);progress.livesTs+=gain*LIFE_MS;if(progress.lives>=LIFE_MAX)progress.livesTs=Date.now()}
+}
+function nextLifeIn(){syncLives();return progress.lives>=LIFE_MAX?0:Math.max(0,LIFE_MS-(Date.now()-progress.livesTs))}
+const mmss=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function loseLife(){syncLives();if(progress.lives<=0)return false;if(progress.lives>=LIFE_MAX)progress.livesTs=Date.now();progress.lives--;return true}
+function gainLives(n){syncLives();const before=progress.lives;progress.lives=Math.min(LIFE_MAX,progress.lives+n);if(progress.lives>=LIFE_MAX)progress.livesTs=Date.now();return progress.lives-before}
+const LIFE_ICON=on=>`<span class="life ${on?'on':''}" aria-hidden="true">息</span>`;
+function livesHtml(){syncLives();return Array.from({length:LIFE_MAX},(_,i)=>LIFE_ICON(i<progress.lives)).join('')}
+function updateLifePill(){
+  const el=document.getElementById('lifePill');if(!el)return;
+  const t=nextLifeIn();
+  el.innerHTML=`<span class="lives">${livesHtml()}</span>${progress.lives<LIFE_MAX?`<small class="life-timer">${mmss(t)}</small>`:''}`;
+  el.setAttribute('aria-label',`Atem: ${progress.lives} von ${LIFE_MAX}${progress.lives<LIFE_MAX?', nächster in '+mmss(t):''}`);
+}
+if(typeof document.createElement==='function'&&typeof setInterval==='function')setInterval(()=>{const had=progress.lives;updateLifePill();if(progress.lives!==had)save()},1000);
+function noLivesDialog(){
+  if(typeof document.createElement!=='function'||document.querySelector('.confirm-overlay'))return;
+  const o=document.createElement('div');o.className='confirm-overlay';
+  const draw=()=>{const t=nextLifeIn(),can1=progress.coins>=LIFE_PRICE.one;
+    o.innerHTML=`<div class="card confirm-box nolife" role="alertdialog" aria-modal="true" aria-labelledby="nlTitle"><div class="nolife-icons">${livesHtml()}</div><p id="nlTitle">Außer Atem!</p><small class="empty">Auch Dämonenjäger brauchen eine Pause.<br>Nächster Atem in <b>${mmss(t)}</b>.</small><div class="nolife-actions"><button class="primary" data-life="one" ${can1?'':'disabled'}>Atem kaufen · ${COIN} ${LIFE_PRICE.one}</button><button class="secondary" data-life="wheel">☸ Zum Glücksrad</button><button class="secondary" data-life="close">Warten</button></div></div>`};
+  draw();const iv=setInterval(()=>{if(!document.body.contains(o)){clearInterval(iv);return}syncLives();if(progress.lives>0){clearInterval(iv);o.remove();save();toast('息 Du hast wieder Atem!');return}draw()},1000);
+  o.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-life]');if(!b&&e.target!==o)return;const k=b?b.dataset.life:'close';
+    if(k==='one'){if(buyLife('one')){clearInterval(iv);o.remove()}return}
+    clearInterval(iv);o.remove();if(k==='wheel')navigate('wheel')});
+  document.body.appendChild(o);o.querySelector('[data-life="close"]').focus();
+}
+function buyLife(kind){
+  syncLives();const price=LIFE_PRICE[kind];if(progress.lives>=LIFE_MAX||progress.coins<price)return false;
+  progress.coins-=price;gainLives(kind==='full'?LIFE_MAX:1);save();updateLifePill();toast(kind==='full'?'息 Atem voll aufgefüllt!':'息 +1 Atem');if(page==='shop')keepScrollRender();return true;
+}
+function lifeShopCard(){
+  syncLives();const full=progress.lives>=LIFE_MAX,t=nextLifeIn();
+  return `<article class="card life-card"><div class="life-card-head"><div><small>Dein Atem</small><b class="lives big">${livesHtml()}</b></div><p class="empty">${full?'Dein Atem ist voll.':`Nächster Atem in ${mmss(t)}`}</p></div>
+<p class="empty">Du verlierst einen Atem, wenn die Zeit bei einer Frage abläuft und wenn du in einer Runde weniger als 3 richtig hast. Alle 10 Minuten kommt ein Atem zurück – bei einem Rangaufstieg ist er sofort wieder voll.</p>
+<div class="life-buy"><button class="secondary" data-buylife="one" ${full||progress.coins<LIFE_PRICE.one?'disabled':''}>+1 Atem · ${COIN} ${LIFE_PRICE.one}</button><button class="secondary" data-buylife="full" ${full||progress.coins<LIFE_PRICE.full?'disabled':''}>Atem voll · ${COIN} ${LIFE_PRICE.full}</button></div></article>`;
+}
+
 render();

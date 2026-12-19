@@ -165,3 +165,17 @@
 .gate-svg.open .door-r,.gate-svg.anim.opening .door-r{transform:translateX(30px);opacity:0}
 .gate-svg.anim .door{transition:transform 1.4s cubic-bezier(.6,0,.3,1),opacity 1.2s .3s}
 @media(max-width:800px){.main{padding-top:calc(16px + env(safe-area-inset-top))}}
+/* V7: Atem (Leben), Belohnungs-Aufschlüsselung */
+.life{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font:700 12px/1 Georgia,serif;color:#5d6b85;border:1px solid #3b4a64;background:#141d31}
+.life.on{color:#0b1120;background:radial-gradient(circle at 35% 30%,#d1f6ff,#5de6c7 60%,#2f8f7c);border-color:#a6f4d6;box-shadow:0 0 8px #5de6c766}
+.lives{display:inline-flex;gap:3px;align-items:center}.lives.big .life{width:30px;height:30px;font-size:16px}
+.life-pill{display:flex;align-items:center;gap:6px;padding:7px 10px;border-color:#3d8d85;background:#16332f;color:#a6f4d6}.life-timer{font-size:11px;font-variant-numeric:tabular-nums;color:#a6f4d6}
+.life-card{border-color:#3d8d85;background:radial-gradient(circle at 0% 0%,#5de6c71f,transparent 60%),linear-gradient(145deg,#19243a,#111b2d);margin-bottom:16px}
+.life-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.life-card-head small{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}.life-card-head .empty{margin:0}
+.life-buy{display:grid;grid-template-columns:1fr 1fr;gap:10px}.life-buy button{min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:14px}.life-buy button:disabled{opacity:.5;cursor:default}
+.nolife-icons{display:flex;justify-content:center;gap:6px;margin-bottom:6px}.nolife-icons .life{width:30px;height:30px;font-size:16px}
+.nolife p{margin-bottom:6px!important}.nolife .empty{display:block;margin-bottom:16px}.nolife-actions{display:grid;gap:8px}.nolife-actions button{width:100%;min-height:46px}.nolife-actions button:disabled{opacity:.5}
+.reward-list{list-style:none;padding:0;margin:0 auto 18px;max-width:360px;text-align:left}.reward-list li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #344057;color:var(--muted);font-size:14px}.reward-list b{color:var(--gold);white-space:nowrap}
+.life-note{display:flex;align-items:center;justify-content:center;gap:10px;color:#ffb4bc!important;font-size:14px;margin:-4px 0 16px}
+@media(max-width:420px){.mobile-brand>span:last-child{display:none}.life-pill{padding:6px 8px;gap:4px}.life{width:19px;height:19px;font-size:10.5px}}
+.stat-pill.life-pill .lives span:last-child,.stat-pill.life-pill .life{display:inline-grid}

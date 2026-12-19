@@ -19,6 +19,7 @@ vm.runInContext(fs.readFileSync(path.join(root,'app.js'),'utf8'),env);
 const evalApp=s=>vm.runInContext(s,env);
 function elapse(ms){now+=ms;[...timers.values()].forEach(fn=>fn())}
 for(const [mode,category] of [['category','characters'],['mixed',null],['daily',null],['duel',null]]){
+  evalApp('progress.lives=3');
   evalApp(`start('${mode}',${JSON.stringify(category)})`);
   assert.equal(evalApp('active.seconds'),15);
   assert.match(node('#view').innerHTML,/15 s/);
@@ -87,6 +88,39 @@ assert.equal(evalApp('arenaOpen()'),true);
 evalApp("const ws=wheelState();ws.spins=4");
 assert.equal(evalApp("WHEEL[wheelState().spins].cost"),50);
 console.log('Münzen, 50/50, Überspringen, Ausbildung, Prüfung (3 Versuche/Tag), Glücksrad-Stufen passed');
+
+// --- Atem (Leben) ---
+evalApp("resetProgress()");
+assert.equal(evalApp('progress.lives'),3);
+evalApp("start('category','demons')");
+elapse(15000);                                         // Zeit abgelaufen
+assert.equal(evalApp('progress.lives'),2);
+evalApp('next()');for(let i=0;i<4;i++)answerWrong();   // Runde mit 0 richtig
+assert.equal(evalApp('progress.lives'),1);
+assert.equal(evalApp('active.earned'),0);              // keine Belohnung für 0 richtig
+assert.equal(evalApp('active.coins'),0);
+evalApp("start('mixed')");answerWrong();answerWrong();answerWrong();answerWrong();answerWrong();
+assert.equal(evalApp('progress.lives'),0);
+evalApp("start('duel')");
+assert.equal(evalApp('page'),'result');               // ohne Atem kein neues Spiel
+now+=10*60*1000;
+assert.equal(evalApp('(syncLives(),progress.lives)'),1); // nach 10 Minuten 1 Atem zurück
+evalApp("progress.coins=500");
+assert.equal(evalApp("buyLife('one')"),true);
+assert.equal(evalApp('progress.lives'),2);
+assert.equal(evalApp('progress.coins'),460);
+evalApp("progress.exam={passed:false,day:'',fails:0};progress.rounds=10;progress.wins=3;progress.catsPlayed=categories.map(c=>c.id);progress.xp=300;progress.lives=0");
+evalApp("start('exam')");
+assert.equal(evalApp('active.mode'),'exam');          // Prüfung kostet keinen Atem
+evalApp("progress.lives=1;progress.xp=100");
+evalApp("start('category','story')");for(let i=0;i<5;i++)answerCorrect();
+assert.equal(evalApp('active.rankUp'),false);
+assert.equal(evalApp("progress.lives"),1);
+evalApp("progress.xp=760;progress.lives=1");
+evalApp("start('category','story')");for(let i=0;i<5;i++)answerCorrect();
+assert.equal(evalApp('active.rankUp'),true);           // Rangaufstieg füllt Atem auf
+assert.equal(evalApp('progress.lives'),3);
+console.log('Atem: Zeitablauf, schlechte Runde, Sperre, Nachfüllen, Kauf, Prüfung, Rangaufstieg passed');
 const audioEvents=[];
 class FakeAudio{constructor(url){this.url=url;this.paused=true;audioEvents.push(this)}pause(){this.paused=true}play(){this.paused=false;return Promise.resolve()}}
 const soundEnv=vm.createContext({window:{},document:{getElementById:node},Audio:FakeAudio,localStorage:{getItem:k=>state.storage.get(k)||null,setItem:(k,v)=>state.storage.set(k,v)}});
