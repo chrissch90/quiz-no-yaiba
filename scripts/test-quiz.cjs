@@ -95,7 +95,7 @@ const qs=soundEnv.window.QuizSound;
 qs.sync('home');assert.equal(audioEvents.every(a=>a.paused),true);
 qs.unlock();qs.sync('home');assert.equal(audioEvents[0].paused,false);
 qs.sync('quiz');assert.equal(audioEvents[0].paused,true);assert.equal(audioEvents[1].paused,false);
-qs.sync('quiz',true);assert.equal(audioEvents[1].volume,.30);
+qs.sync('quiz',true);assert.equal(audioEvents[1].volume,.2);
 qs.toggle('quiz',true);assert.equal(audioEvents.every(a=>a.paused),true);assert.equal(state.storage.get('quiz-no-yaiba-sound'),'off');
 qs.toggle('home',false);assert.equal(audioEvents[0].paused,false);assert.equal(state.storage.get('quiz-no-yaiba-sound'),'on');
 for(const a of audioEvents)assert.ok(fs.statSync(path.join(root,a.url)).size>50000);

@@ -45,7 +45,7 @@ node scripts/test-quiz.cjs
 | `assets/` | Icon und Startbild für die Android-App |
 | `capacitor.config.json` | Einstellungen der Android-Hülle |
 | `netlify.toml` | Einstellungen für Netlify |
-| `scripts/` | Logiktests und Musikgenerator |
+| `scripts/` | Logiktests und ältere Musikgeneratoren (die aktuelle Musik ist KI-erzeugt) |
 | `docs/` | Designschema |
 
 Keine Verbindung zu den Rechteinhabern von Demon Slayer. Grafik und Musik wurden für diese App neu erstellt.

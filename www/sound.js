@@ -7,13 +7,15 @@
   let enabled=true;
   try{enabled=localStorage.getItem(KEY)!=='off'}catch{}
   let unlocked=false,ctx=null;
-  const tracks={dojo:new Audio('assets/audio/dojo.mp3'),battle:new Audio('assets/audio/battle.mp3')};
-  const BASE={dojo:.55,battle:.5},DIMMED=.30;
+  const tracks={dojo:new Audio('assets/audio/dojo-v2.mp3'),battle:new Audio('assets/audio/battle-v2.mp3')};
+  const BASE={dojo:.5,battle:.35},DIMMED=.2;
+  let wanted=null;
   for(const a of Object.values(tracks)){a.loop=true;a.preload='auto';a.volume=BASE.dojo}
 
   function store(){try{localStorage.setItem(KEY,enabled?'on':'off')}catch{}}
-  function play(a){try{const p=a.play();if(p&&p.catch)p.catch(()=>{})}catch{}}
-  function stopAll(){for(const a of Object.values(tracks))a.pause()}
+  /* Spielt nur, solange das Stück noch gewünscht ist – verhindert, dass zwei Stücke gleichzeitig laufen. */
+  function play(a){try{const p=a.play();if(p&&p.then)p.then(()=>{if(tracks[wanted]!==a)a.pause()}).catch(()=>{})}catch{}}
+  function stopAll(){wanted=null;for(const a of Object.values(tracks))a.pause()}
 
   function updateButton(){
     const b=document.getElementById('soundToggle');if(!b)return;
@@ -31,8 +33,8 @@
     updateButton();
     if(!unlocked||!enabled){stopAll();return}
     const mode=page==='quiz'?'battle':'dojo';
-    const cur=tracks[mode],other=tracks[mode==='battle'?'dojo':'battle'];
-    other.pause();
+    const cur=tracks[mode];wanted=mode;
+    for(const [k,a] of Object.entries(tracks))if(k!==mode)a.pause();
     cur.volume=mode==='battle'&&answered?DIMMED:BASE[mode];
     if(cur.paused)play(cur);
   }
