@@ -138,22 +138,25 @@ function choose(id){const d=curDuel(),s=stateOf(d),R=d.rounds[s.r];if(R.cat||!R.
   R.cat=id;R.chosenNow=true;R.qs=shuffle(baseData().filter(q=>q.cat===id)).slice(0,PER).map(q=>q.id);sound.effect('click');setTimeout(()=>startRound(d),800)}
 
 /* ---------- Fragen ---------- */
-function startRound(d){const s=stateOf(d),R=d.rounds[s.r];Q={duel:d.id,r:s.r,ids:R.qs,i:0,res:[],picks:[],answered:false,chosen:null,seconds:QUESTION_SECONDS,deadline:null,intro:true,choices:shuffle(data[R.qs[0]].choices),follow:full(R.opp),cat:R.chosenNow?R.cat:null};page='oquiz';render()}
-function oquizPage(){const A=Q,d=curDuel(),q=data[A.ids[A.i]],c=cat(q.cat),answered=A.answered,valid=A.chosen===q.correct,R=d.rounds[A.r];
+function startRound(d){const s=stateOf(d),R=d.rounds[s.r];Q={duel:d.id,r:s.r,ids:R.qs,i:0,res:[],picks:[],answered:false,chosen:null,seconds:QUESTION_SECONDS,deadline:null,revealing:true,fit:null,choices:shuffle(data[R.qs[0]].choices),follow:full(R.opp),cat:R.chosenNow?R.cat:null};page='oquiz';render()}
+/* Gleicher Aufbau wie das normale Quiz: Kopfzeile, Duell-Leiste, drehende Karte, Zeit, Antworten, Weiter */
+function oquizPage(){const A=Q,d=curDuel(),q=data[A.ids[A.i]],c=cat(q.cat),answered=A.answered,valid=A.chosen===q.correct,R=d.rounds[A.r],rev=A.revealing&&!answered;
   const fb=answered?(valid?'✓ Richtig!':A.chosen===null?'Zeit abgelaufen!':'Leider falsch!'):'';
-  const myDots=[0,1,2].map(i=>`<i class="${A.res[i]===true?'ok':A.res[i]===false?'bad':i===A.i?'now':''}"></i>`).join('');
-  const shown=A.i+(answered?1:0),opDots=[0,1,2].map(i=>`<i class="${A.follow&&i<shown?(R.opp[i]?'ok':'bad'):''}"></i>`).join('');
+  const shown=A.i+(answered?1:0);
+  const myDots=`<div class="q-dots" aria-hidden="true">${[0,1,2].map(i=>`<i class="${A.res[i]===true?'ok':A.res[i]===false?'bad':i===A.i?'now':''}"></i>`).join('')}</div>`;
+  const opDots=`<div class="q-dots" aria-hidden="true">${[0,1,2].map(i=>`<i class="${A.follow&&i<shown?(R.opp[i]?'ok':'bad'):''}"></i>`).join('')}</div>`;
+  const meScore=sum(d,'me')+A.res.filter(Boolean).length,opScore=sum(d,'opp')-(A.follow?R.opp.filter(Boolean).length:0)+(A.follow?R.opp.slice(0,shown).filter(Boolean).length:0);
   const oppPick=A.follow?R.oppPick[A.i]:null,cs=`--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow};--qart:url(assets/${QART[CAT_ART[q.cat]]||'path.jpg'})`;
-  return `${MEDAL_DEFS}<section class="quiz-shell qd oq adventure-quiz ${A.intro?'pre':''}"><div class="oq-head"><div class="oq-p">${avIcon(progress.avatar,46)}<b>${esc(acc.name)}</b><div class="q-dots">${myDots}</div></div>
-<div class="oq-mid">${laurel(c.icon,c,74)}<span class="oq-chip">Runde ${A.r+1}</span></div>
-<div class="oq-p">${avIcon(d.opp.av,46)}<b>${esc(d.opp.name)}</b><div class="q-dots">${A.follow?opDots:'<small class="empty">spielt danach</small>'}</div></div></div>
-<div class="flip ${A.intro?'':'flipped'}" id="oqFlip"><div class="face front" style="${cs}"><span class="fc-icon">${c.icon}</span><b>${c.name}</b><small>Frage ${A.i+1} von 3</small></div>
-<article class="face back q-card question-face ${answered?(valid?'hit':'miss'):''}" style="${cs}"><span class="question-label">${c.icon} &nbsp;${c.name}</span><h1 class="question">${esc(q.q)}</h1>${answered?`<div class="q-feedback-in ${valid?'ok':'bad'}"><b>${fb}</b> ${esc(q.info)}</div>`:''}</article></div>
-<div class="countdown-track ${A.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="countdownTrack"><i id="countdownFill" style="width:${A.seconds/QUESTION_SECONDS*100}%"></i></div>
-<div class="answers">${A.choices.map((ch,i)=>`<button class="answer ${answered?(ch===q.correct?'correct':ch===A.chosen?'wrong':''):''}" data-oanswer="${i}" ${answered||A.intro?'disabled':''}><span>${esc(ch)}</span>${answered&&ch===oppPick?`<span class="opp-pick" title="Antwort von ${esc(d.opp.name)}">${avatarSVG(d.opp.av,{view:'33 16 54 54',w:30,h:30})}</span>`:''}</button>`).join('')}</div>
-<div class="oq-actions">${answered?`<button class="primary oq-next auto-next" id="oNext">Weiter &nbsp;›</button>`:`<span class="timer ${A.seconds<=5?'urgent':''}" id="timer"><span class="timer-clock" aria-hidden="true">◷</span> <b id="timerSeconds">${A.seconds} s</b></span>`}</div></section>`}
-function runIntro(){const A=Q;if(!A||!A.intro)return;setTimeout(()=>{if(page!=='oquiz'||Q!==A)return;A.intro=false;document.getElementById('oqFlip')?.classList.add('flipped');
-  setTimeout(()=>{if(page!=='oquiz'||Q!==A)return;document.querySelector('.oq')?.classList.remove('pre');document.querySelectorAll('[data-oanswer]').forEach(b=>b.disabled=false);oTimer()},560)},A.i===0?1100:650)}
+  return `<section class="quiz-shell qd adventure-quiz online-quiz"><div class="quiz-header"><button class="ghost" data-nav="arena">✕ &nbsp; <span>Verlassen</span></button><span class="oq-round">${c.icon} Runde ${A.r+1} von 6</span><span class="timer ${A.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="timer" role="timer" aria-live="off"><span class="timer-clock" aria-hidden="true">◷</span> <b id="timerSeconds">${A.seconds} s</b></span></div>
+<div class="vs-bar"><div class="vs-side">${avIcon(progress.avatar,40)}<div class="vs-info"><b>${esc(acc.name)}</b>${myDots}</div></div><div class="vs-mid"><small>Frage ${A.i+1} / 3</small><strong>${meScore} : ${opScore}</strong></div><div class="vs-side right"><div class="vs-info"><b>${esc(d.opp.name)}</b>${A.follow?opDots:'<small>spielt danach</small>'}</div>${avIcon(d.opp.av,40)}</div></div>
+<article id="quizPanel" class="quiz-panel ${rev?'revealing':''} ${answered?'answered':''}"><div class="question-perspective"><div class="question-rotator"><div class="question-face q-face ${answered?(valid?'hit':'miss'):''}" style="${cs}"><div class="question-label">${c.icon} &nbsp;${c.name}</div><h1 class="question">${esc(q.q)}</h1>${answered?`<div class="q-feedback-in ${valid?'ok':'bad'}" aria-live="polite"><b>${fb}</b> ${esc(q.info)}</div>`:''}</div><div class="question-back"><img src="assets/icon.jpg" alt=""><span>Quiz no Yaiba</span></div></div></div>
+<div class="countdown-wrap"><div class="countdown-label"><span>${rev?'Bereit machen':answered?'Runde läuft':'Verbleibende Zeit'}</span><span>✧ ${A.res.filter(Boolean).length} richtig</span></div><div class="countdown-track ${A.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="countdownTrack" aria-hidden="true"><i id="countdownFill" style="width:${A.seconds/QUESTION_SECONDS*100}%"></i></div></div>
+<div class="answers">${A.choices.map((ch,i)=>`<button class="answer ${answered?(ch===q.correct?'correct':ch===A.chosen?'wrong':''):''}" data-oanswer="${i}" ${answered||rev?'disabled':''}><span>${esc(ch)}</span>${answered&&ch===oppPick?`<span class="opp-pick" title="Antwort von ${esc(d.opp.name)}">${avatarSVG(d.opp.av,{view:'33 16 54 54',w:30,h:30})}</span>`:''}</button>`).join('')}</div>
+<div class="quiz-actions">${answered?`<button class="primary auto-next" id="oNext">${A.i===2?'Runde beenden':'Nächste Frage'} &nbsp;›</button>`:'<div class="quiz-action-spacer"></div>'}</div></article></section>`}
+let revealT=null;
+function runIntro(){const A=Q;if(!A||!A.revealing||A.answered)return;clearTimeout(revealT);
+  const go=()=>{if(page!=='oquiz'||Q!==A||A.answered)return;A.revealing=false;try{document.querySelectorAll('[data-oanswer]').forEach(b=>b.disabled=false);document.getElementById('quizPanel')?.classList.remove('revealing');const l=document.querySelector('.countdown-label span');if(l)l.textContent='Verbleibende Zeit'}catch{}oTimer()};
+  if(typeof reduceMotion==='function'&&reduceMotion())go();else revealT=setTimeout(go,REVEAL_MS)}
 let otick=null,onext=null;
 function oTimer(){clearInterval(otick);const A=Q;A.deadline=A.deadline||Date.now()+QUESTION_SECONDS*1000;let prev=A.seconds;
   otick=setInterval(()=>{if(page!=='oquiz'||A.answered||Q!==A){clearInterval(otick);return}const rem=Math.max(0,A.deadline-Date.now());A.seconds=Math.ceil(rem/1000);
@@ -161,11 +164,10 @@ function oTimer(){clearInterval(otick);const A=Q;A.deadline=A.deadline||Date.now
     if(A.seconds!==prev){t.textContent=A.seconds+' s';if(A.seconds>0&&A.seconds<=5)sound.effect('tick',A.seconds);prev=A.seconds}
     f.style.width=(rem/(QUESTION_SECONDS*1000)*100)+'%';document.getElementById('timer')?.classList.toggle('urgent',A.seconds<=5);
     if(rem<=0){clearInterval(otick);oAnswer(null)}},80)}
-function oAnswer(i){const A=Q;if(!A||A.answered||A.intro)return;clearInterval(otick);const q=data[A.ids[A.i]];A.answered=true;A.chosen=i===null?null:A.choices[i];const ok=A.chosen===q.correct;A.res[A.i]=ok;A.picks[A.i]=A.chosen;
-  if(ok)progress.coins+=2;else if(typeof zap==='function')zap();sound.effect(ok?'correct':i===null?'timeout':'wrong');save();keepScrollRender();clearTimeout(onext);onext=setTimeout(oNext,2400)}
+function oAnswer(i){const A=Q;if(!A||A.answered||A.revealing)return;clearInterval(otick);const q=data[A.ids[A.i]];A.answered=true;A.chosen=i===null?null:A.choices[i];const ok=A.chosen===q.correct;A.res[A.i]=ok;A.picks[A.i]=A.chosen;
+  if(ok)progress.coins+=2;else if(typeof zap==='function')zap();sound.effect(ok?'correct':i===null?'timeout':'wrong');save();keepScrollRender();clearTimeout(onext);onext=setTimeout(oNext,AUTO_NEXT_MS+1200)}
 function oNext(){clearTimeout(onext);const A=Q;if(!A||!A.answered||page!=='oquiz')return;
-  if(A.i<2){document.getElementById('oqFlip')?.classList.add('turn-out');
-    setTimeout(()=>{A.i++;A.answered=false;A.chosen=null;A.seconds=QUESTION_SECONDS;A.deadline=null;A.intro=true;A.choices=shuffle(data[A.ids[A.i]].choices);keepScrollRender();runIntro()},320);return}
+  if(A.i<2){A.i++;A.answered=false;A.chosen=null;A.seconds=QUESTION_SECONDS;A.deadline=null;A.revealing=true;A.fit=null;A.choices=shuffle(data[A.ids[A.i]].choices);keepScrollRender();runIntro();return}
   submitRound(A)}
 async function submitRound(A,silent){
   const d=S.duels.find(x=>x.id===A.duel);Q=null;if(!d)return;
@@ -231,8 +233,8 @@ const PAGES={oduel:duelView,opick:pickPage,oquiz:oquizPage,oturn:turnPage,oresul
 window.Online={
   pages:PAGES,arena,teaser,ready,
   isOnlinePage:p=>p in PAGES,
-  after(p){badge();if(p==='oduel')fitDuel();try{document.body.classList.toggle('fit-page',p==='oduel');document.body.classList.toggle('quiz-fit',p==='quiz'||p==='oquiz')}catch{}},
-  arm(p){if(p==='oquiz'&&Q){if(Q.intro)runIntro();else if(!Q.answered)oTimer()}},
+  after(p){badge();if(p==='oduel')fitDuel();if(p==='oquiz'&&Q&&typeof fitQuiz==='function')fitQuiz(Q);try{document.body.classList.toggle('fit-page',p==='oduel');document.body.classList.toggle('quiz-fit',p==='quiz'||p==='oquiz')}catch{}},
+  arm(p){if(p==='oquiz'&&Q){if(Q.revealing)runIntro();else if(!Q.answered)oTimer()}},
   soundPage:p=>p==='oquiz'?'quiz':p,
   answered:()=>Boolean(Q&&Q.answered),
   /* Runde abbrechen: offene Fragen zählen als falsch */

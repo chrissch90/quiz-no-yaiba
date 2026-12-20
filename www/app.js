@@ -199,14 +199,14 @@ function startTimer(){
   refresh();
 }
 /* Fragekarte so hoch wie möglich, aber alles bleibt ohne Scrollen sichtbar */
-function fitQuiz(){if(typeof innerWidth!=='number'||innerWidth>800)return;const sh=document.querySelector('.adventure-quiz');if(!sh||!sh.style)return;
-  if(active.fit){sh.style.setProperty('--qmin',active.fit.q+'px');sh.style.setProperty('--ah',active.fit.a+'px');return}
+function fitQuiz(st){st=st||active;if(typeof innerWidth!=='number'||innerWidth>800)return;const sh=document.querySelector('.adventure-quiz');if(!sh||!sh.style)return;
+  if(st.fit){sh.style.setProperty('--qmin',st.fit.q+'px');sh.style.setProperty('--ah',st.fit.a+'px');return}
   sh.style.setProperty('--qmin','132px');sh.style.setProperty('--ah','50px');
   const nav=document.querySelector('.mobile-nav'),navTop=nav&&getComputedStyle(nav).display!=='none'?nav.getBoundingClientRect().top:innerHeight;
   const last=sh.querySelector('#quizPanel')?.lastElementChild;if(!last)return;
   const spare=Math.max(0,navTop-10-last.getBoundingClientRect().bottom),cardExtra=Math.min(90,spare*.3),q=Math.round(132+cardExtra),a=Math.round(Math.min(130,50+(spare-cardExtra)/2));
   sh.style.setProperty('--qmin',q+'px');sh.style.setProperty('--ah',a+'px');
-  const rest=navTop-10-last.getBoundingClientRect().bottom,a2=Math.round(Math.min(140,Math.max(50,a+rest/2)));active.fit={q,a:a2};sh.style.setProperty('--ah',a2+'px')}
+  const rest=navTop-10-last.getBoundingClientRect().bottom,a2=Math.round(Math.min(140,Math.max(50,a+rest/2)));st.fit={q,a:a2};sh.style.setProperty('--ah',a2+'px')}
 function unreveal(){active.revealing=false;try{document.querySelectorAll('[data-answer]').forEach(b=>{if(!(b.classList&&b.classList.contains&&b.classList.contains('gone')))b.disabled=false});const p=document.getElementById('quizPanel');if(p&&p.classList&&p.classList.remove)p.classList.remove('revealing');const l=document.querySelector('.countdown-label span');if(l)l.textContent='Verbleibende Zeit'}catch{}startTimer()}
 function runReveal(){if(typeof setTimeout!=='function'||reduceMotion()){unreveal();return}
   clearTimeout(revealTimer);const run=active,idx=active.index;revealTimer=setTimeout(()=>{if(page!=='quiz'||active!==run||active.index!==idx||active.answered)return;unreveal()},REVEAL_MS)}
