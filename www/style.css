@@ -226,3 +226,65 @@
 .wheel-cta{min-height:54px;margin:8px auto 4px;font-size:clamp(19px,5.5vw,24px)}
 .wheel-page-odds{margin-top:14px}
 @media(min-width:801px){.wheel-scene .wheel-wrap{width:min(100%,max(300px,calc(100svh - 360px)))}}
+/* ===== V9: Gesamte App im Stil des Glücksrads ===== */
+:root{--wave-gold:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cg fill='none' stroke='%23e8c67d' stroke-width='.8' opacity='.5'%3E%3Cpath d='M0 12a12 12 0 0 1 24 0M3 12a9 9 0 0 1 18 0M6 12a6 6 0 0 1 12 0M9 12a3 3 0 0 1 6 0'/%3E%3C/g%3E%3C/svg%3E");--wave-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cg fill='none' stroke='%237a5520' stroke-width='.9' opacity='.45'%3E%3Cpath d='M0 12a12 12 0 0 1 24 0M3 12a9 9 0 0 1 18 0M6 12a6 6 0 0 1 12 0M9 12a3 3 0 0 1 6 0'/%3E%3C/g%3E%3C/svg%3E");--gold-grad:linear-gradient(180deg,#fff3c4,#e8c67d 45%,#b7883f);--rim:#9d7a3e}
+/* Hintergrund: Mondtempel, stark abgedunkelt */
+body{background:#0b1120}
+body:before{content:"";position:fixed;inset:0;z-index:-2;background:url('assets/moon-temple.png') 65% 20%/cover no-repeat;opacity:.32;pointer-events:none}
+body:after{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 30%,#0b112099,#0b1120e6 70%),linear-gradient(180deg,#0b112066,#0b1120f0 75%);pointer-events:none}
+/* Goldene Verlaufsschrift */
+.page-heading h1,.section-heading h2,.result h1,.hero h1 span,.wheel-head h1,.unlock h2,.cc-name b,.map-status b,.coin-card b{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.page-heading h1{font-size:clamp(32px,8vw,44px);letter-spacing:-.5px;text-shadow:none}
+.card h3,.daily-card h3,.duel-card h3,.wheel-card h3,.arena-teaser h3{color:#ffe9b8;font-family:Georgia,serif}
+.eyebrow,.hero-kicker{color:#e8c67d}
+/* Karten: doppelter Goldrahmen + Wellenmuster */
+.card,.vs-bar,.shop-item,.map-status,.coin-card,.life-card{border:1.5px solid var(--rim);background:var(--wave-gold) bottom/24px 12px repeat-x,linear-gradient(160deg,#1b2140f2,#10162bf2);box-shadow:inset 0 0 0 3px #0b1120,inset 0 0 0 4px #e8c67d26,0 12px 28px #03071380;border-radius:18px}
+.duel-card{background:var(--wave-gold) bottom/24px 12px repeat-x,radial-gradient(ellipse at 100% 20%,#74324e58,transparent 73%),linear-gradient(130deg,#232139f2,#161d31f2);border-color:#a8697f}
+.daily-card{background:var(--wave-gold) bottom/24px 12px repeat-x,radial-gradient(circle at 100% 0%,#4c387555,transparent 75%),#192239f2;border-color:#8f77c2}
+.wheel-card{background:var(--wave-gold) bottom/24px 12px repeat-x,radial-gradient(circle at 100% 0%,#e8c67d2b,transparent 70%),#192239f2}
+.arena-teaser{background:var(--wave-gold) bottom/24px 12px repeat-x,radial-gradient(circle at 100% 0%,#b8434f33,transparent 70%),#1c1f33f2;border-color:#a8697f}
+.arena-teaser.open{background:var(--wave-gold) bottom/24px 12px repeat-x,radial-gradient(circle at 100% 0%,#5de6c733,transparent 70%),#162a30f2;border-color:#3d8d85}
+.rank-card{border-color:#c99a4f}
+.card.result{padding:26px 20px 30px}
+.result-score div,.mini-stats div,.cc-stats div{border:1.5px solid var(--rim);background:linear-gradient(180deg,#1d1b2c,#121423);box-shadow:inset 0 0 0 2px #0b1120}
+.result-score b,.mini-stats b{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-family:Georgia,serif}
+/* Kategorien: Akzentfarbe bleibt, dazu Goldwellen */
+.category-card{background:var(--wave-gold) bottom/24px 12px repeat-x,radial-gradient(circle at 89% 20%,var(--glow),transparent 58%),linear-gradient(135deg,#1a2442f2,#111a2df2);border-width:1.5px;box-shadow:inset 0 0 0 3px #0b1120,inset 0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent);padding-bottom:22px}
+.category-card b{font-family:Georgia,serif;font-size:17px;color:#fff3dc}
+/* Knöpfe */
+.primary,.spin-btn{border-radius:99px;border:2px solid #fff0c2;background:var(--wave-dark) left bottom/24px 12px repeat-x,linear-gradient(180deg,#fbe6a8,#e2b867 50%,#b9873e);color:#1d1406;font-family:Georgia,serif;font-weight:700;box-shadow:0 0 0 2px #7a5520,0 0 18px #e8c67d40,0 6px 16px #0007;padding:13px 22px}
+.secondary,.duel-button,.danger,.map-link{border-radius:99px;font-family:Georgia,serif;font-weight:700;box-shadow:inset 0 0 0 2px #0b1120}
+.secondary{border:1.5px solid var(--rim);background:linear-gradient(180deg,#232138,#151627);color:#ffe9b8}
+.secondary:hover{border-color:#e8c67d;color:#fff3c4}
+.duel-button{border:1.5px solid #c98aa3;background:linear-gradient(180deg,#653148,#43213a)}
+.daily-card button{background:linear-gradient(180deg,#4a3a6e,#30264d);border-color:#a28ad6}
+.ghost{font-family:Georgia,serif}
+.chip,.help{border-radius:99px;border:1.5px solid var(--rim);background:linear-gradient(180deg,#1d1b2c,#121423);font-family:Georgia,serif;color:#ffe9b8}
+.chip.active{border-color:#5de6c7;color:#a6f4d6;box-shadow:0 0 0 1px #5de6c7,0 0 12px #5de6c755}
+/* Kopfzeile: Anzeigen wie im Glücksrad */
+.stat-pill,.sound-toggle{border:1.5px solid #c99a4f;background:linear-gradient(180deg,#1c1a28,#120f1a);box-shadow:inset 0 0 0 2px #0b1120,0 0 10px #e8c67d1f;font-family:Georgia,serif}
+.life-pill{border-color:#4fb3a0;background:linear-gradient(180deg,#14302d,#0d1f1e)}
+.avatar{border:2px solid #e8c67d;box-shadow:0 0 0 2px #7a5520,0 0 14px #e8c67d40}
+.brand-mark{border:1.5px solid #c99a4f;box-shadow:inset 0 0 0 3px #0b1120,0 0 16px #e8c67d33}
+/* Untere Leiste und Seitenleiste */
+.mobile-nav{background:var(--wave-gold) top/24px 12px repeat-x,linear-gradient(180deg,#141a30f7,#0b1120fa);border-top:1.5px solid #c99a4f;box-shadow:0 -1px 0 #7a5520,0 -10px 30px #0609117d}
+.mobile-nav button{color:#c9b590;font-family:Georgia,serif}
+.mobile-nav button.active{color:#fff3c4;background:radial-gradient(ellipse at 50% 40%,#e8c67d33,transparent 70%);text-shadow:0 0 10px #e8c67d88}
+.sidebar{background:var(--wave-gold) bottom/24px 12px repeat-x,linear-gradient(180deg,#141b2d,#0c1220);border-right:1.5px solid #9d7a3e}
+.nav{font-family:Georgia,serif}.nav.active{border-left-color:#e8c67d}
+/* Startbild und Quiz */
+.hero{border:1.5px solid #c99a4f;box-shadow:inset 0 0 0 4px #0b1120,inset 0 0 0 5px #e8c67d40,0 18px 45px #05091280}
+.hero:after{display:none}
+.q-card{border-width:2.5px;box-shadow:0 0 0 4px #0b1120,0 0 0 6px #c99a4f,0 0 32px var(--glow),0 18px 40px #03071390}
+.qd .answer{border:1.5px solid var(--rim);border-radius:16px;background:var(--wave-gold) bottom/20px 10px repeat-x,linear-gradient(160deg,#26304f,#171f38);font-family:Georgia,serif;font-size:17px}
+.qd .answer.correct{background:var(--wave-gold) bottom/20px 10px repeat-x,linear-gradient(160deg,#1c6b58,#11463b);border-color:#65dbac}
+.qd .answer.wrong{background:var(--wave-gold) bottom/20px 10px repeat-x,linear-gradient(160deg,#6e3048,#45203a);border-color:#e9859b}
+.timer{border-radius:99px;font-family:Georgia,serif}
+.progress{border:1px solid #7a552066;background:#0b1322}
+/* Weltkarte, Abzeichen, Laden */
+.map-frame{border:1.5px solid #c99a4f;box-shadow:inset 0 0 0 3px #0b1120,0 18px 45px #05091280}
+.achievement-symbol,.rank-medal,.cc-icon{border:1.5px solid #c99a4f;box-shadow:inset 0 0 0 3px #0b1120,0 0 12px #e8c67d33}
+.shop-prev{border:1px solid #7a552099}
+footer{color:#8a8fa6}
+@media(max-width:420px){.qd .answer{font-size:15px}.category-card b{font-size:15px}}
+.mobile-nav button{font-size:11px}@media(max-width:380px){.mobile-nav button{font-size:10px}}

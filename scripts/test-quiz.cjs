@@ -121,6 +121,10 @@ evalApp("start('category','story')");for(let i=0;i<5;i++)answerCorrect();
 assert.equal(evalApp('active.rankUp'),true);           // Rangaufstieg füllt Atem auf
 assert.equal(evalApp('progress.lives'),3);
 console.log('Atem: Zeitablauf, schlechte Runde, Sperre, Nachfüllen, Kauf, Prüfung, Rangaufstieg passed');
+// --- Jede Seite muss fehlerfrei aufgebaut werden ---
+for(const pg of ['home','map','categories','duel','achievements','profile','shop','wheel','arena']){evalApp(`goTo('${pg}')`);assert.ok(node('#view').innerHTML.length>200,pg)}
+evalApp("progress.exam.passed=true");evalApp("goTo('arena')");assert.match(node('#view').innerHTML,/Arena ist offen/);
+console.log('Alle Seiten bauen sich fehlerfrei auf passed');
 const audioEvents=[];
 class FakeAudio{constructor(url){this.url=url;this.paused=true;audioEvents.push(this)}pause(){this.paused=true}play(){this.paused=false;return Promise.resolve()}}
 const soundEnv=vm.createContext({window:{},document:{getElementById:node},Audio:FakeAudio,localStorage:{getItem:k=>state.storage.get(k)||null,setItem:(k,v)=>state.storage.set(k,v)}});
