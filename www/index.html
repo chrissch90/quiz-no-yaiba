@@ -69,9 +69,9 @@ var p=v.play();if(p&&p.catch)p.catch(function(){setTimeout(end,1200)});setTimeou
 <script src="app.js"></script>
 <script src="online.js"></script>
 <script>
-/* Offline-Speicher nur auf der echten App-Adresse (Netlify / Android-App) */
+/* Offline-Speicher nur auf der echten App-Adresse (GitHub Pages, Netlify, Android-App) */
 (function(){
-  if(!('serviceWorker' in navigator)||!/\.netlify\.app$/.test(location.hostname))return;
+  if(!('serviceWorker' in navigator)||!/\.(netlify\.app|github\.io)$/.test(location.hostname))return;
   const had=Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&typeof toast==='function')toast('✦ Neue Version geladen!')});
   navigator.serviceWorker.register('sw.js').catch(()=>{});

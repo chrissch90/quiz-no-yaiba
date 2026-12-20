@@ -3,7 +3,7 @@
   "appName": "Quiz no Yaiba",
   "webDir": "www",
   "server": {
-    "url": "https://quiz-no-yaiba.netlify.app",
+    "url": "https://chrissch90.github.io/quiz-no-yaiba/",
     "errorPath": "offline.html",
     "androidScheme": "https"
   },
