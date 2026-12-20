@@ -155,7 +155,7 @@ for(let i=0;i<4;i++)answerCorrect();answerWrong();assert.equal(evalApp('worldCle
 evalApp("start('adventure',null,{w:0,m:'exam'})");for(let i=0;i<5;i++)answerCorrect();
 assert.equal(evalApp('worldCleared(0)'),true);assert.equal(evalApp('active.newCard'),true);assert.equal(evalApp('collected()'),1);assert.equal(evalApp('unlockedWorld(1)'),true);
 assert.match(node('#view').innerHTML,/Neue Mondkarte/);
-evalApp("start('adventure',null,{w:1,m:0})");assert.equal(evalApp('active.questions.length'),7);
+evalApp("goTo('home');selectWorld(1)");assert.equal(evalApp('page'),'quiz');assert.equal(evalApp('active.mission.w'),1);assert.equal(evalApp('active.questions.length'),7);
 evalApp("goTo('cards')");assert.match(node('#view').innerHTML,/collectible owned/);
 evalApp("goTo('adventure')");assert.match(node('#view').innerHTML,/Abschlussprüfung/);
 console.log('Mondpfad: Runden (6–10 Fragen), 1 Fehler erlaubt, Abschlussprüfung aus den Runden, Sammelkarte passed');
