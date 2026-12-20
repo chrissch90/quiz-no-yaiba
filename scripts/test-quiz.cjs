@@ -135,19 +135,30 @@ evalApp("goTo('home')");assert.match(node('#view').innerHTML,/Neu!/);
 evalApp("goTo('wheel')");assert.equal(evalApp('progress.wheelNew'),false);
 console.log('Glücksrad erst nach 2 Runden freigeschaltet passed');
 evalApp("resetProgress()");
-assert.equal(evalApp('missionOpen(0,1)'),false);assert.equal(evalApp('unlockedWorld(1)'),false);
-evalApp("start('adventure','breath',{w:1,m:0})");assert.notEqual(evalApp('page'),'quiz');
-const coins0=evalApp('progress.coins');
-evalApp("start('adventure','characters',{w:0,m:0})");assert.equal(evalApp('page'),'quiz');
-for(let i=0;i<5;i++)answerCorrect();
-assert.equal(evalApp('missionDone(0,0)'),true);assert.equal(evalApp('active.newMission'),true);
-assert.equal(evalApp('progress.coins')-coins0,5*2+5+5+10);
-evalApp("start('adventure','details',{w:0,m:1})");for(let i=0;i<5;i++)answerCorrect();
+assert.equal(evalApp('roundCount(0)'),5);assert.equal(evalApp('qCount(0)'),6);assert.equal(evalApp('roundCount(4)'),9);assert.equal(evalApp('qCount(4)'),10);
+assert.equal(evalApp('missionOpen(0,1)'),false);assert.equal(evalApp("missionOpen(0,'exam')"),false);assert.equal(evalApp('unlockedWorld(1)'),false);
+evalApp("start('adventure',null,{w:1,m:0})");assert.notEqual(evalApp('page'),'quiz');
+// Runde 1 mit 2 Fehlern: nicht bestanden
+evalApp("start('adventure',null,{w:0,m:0})");assert.equal(evalApp('active.questions.length'),6);
+for(let i=0;i<4;i++)answerCorrect();answerWrong();answerWrong();
+assert.equal(evalApp('missionDone(0,0)'),false);assert.equal(evalApp('missionOpen(0,1)'),false);
+// mit 1 Fehler: bestanden + Bonus
+const c0=evalApp('progress.coins');
+evalApp("start('adventure',null,{w:0,m:0})");for(let i=0;i<5;i++)answerCorrect();answerWrong();
+assert.equal(evalApp('missionDone(0,0)'),true);assert.equal(evalApp('active.newMission'),true);assert.equal(evalApp('progress.coins')-c0,5*2+5+10);
+for(let m=1;m<5;m++){evalApp(`start('adventure',null,{w:0,m:${m}})`);for(let i=0;i<6;i++)answerCorrect()}
+assert.equal(evalApp("missionOpen(0,'exam')"),true);assert.equal(evalApp('worldCleared(0)'),false);
+// Prüfung: 5 Fragen, je eine aus den gespielten Runden
+evalApp("start('adventure',null,{w:0,m:'exam'})");assert.equal(evalApp('active.questions.length'),5);
+assert.equal(evalApp("active.questions.every((q,i)=>progress.roundQs[missionKey(0,i)].includes(q.id))"),true);
+for(let i=0;i<4;i++)answerCorrect();answerWrong();assert.equal(evalApp('worldCleared(0)'),false);
+evalApp("start('adventure',null,{w:0,m:'exam'})");for(let i=0;i<5;i++)answerCorrect();
 assert.equal(evalApp('worldCleared(0)'),true);assert.equal(evalApp('active.newCard'),true);assert.equal(evalApp('collected()'),1);assert.equal(evalApp('unlockedWorld(1)'),true);
 assert.match(node('#view').innerHTML,/Neue Mondkarte/);
+evalApp("start('adventure',null,{w:1,m:0})");assert.equal(evalApp('active.questions.length'),7);
 evalApp("goTo('cards')");assert.match(node('#view').innerHTML,/collectible owned/);
-evalApp("goTo('adventure')");assert.match(node('#view').innerHTML,/Pfad des Mondes/);
-console.log('Mondpfad: Sperren, Prüfungen, Bonus, Sammelkarte passed');
+evalApp("goTo('adventure')");assert.match(node('#view').innerHTML,/Abschlussprüfung/);
+console.log('Mondpfad: Runden (6–10 Fragen), 1 Fehler erlaubt, Abschlussprüfung aus den Runden, Sammelkarte passed');
 const audioEvents=[];
 class FakeAudio{constructor(url){this.url=url;this.paused=true;audioEvents.push(this)}pause(){this.paused=true}play(){this.paused=false;return Promise.resolve()}}
 const soundEnv=vm.createContext({window:{},document:{getElementById:node},Audio:FakeAudio,localStorage:{getItem:k=>state.storage.get(k)||null,setItem:(k,v)=>state.storage.set(k,v)}});

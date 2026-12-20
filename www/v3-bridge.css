@@ -98,3 +98,6 @@
  .adventure-quiz .rival-mark{top:50%;transform:translateY(-50%)}
 }
 @media(max-width:520px){.top-stats .xp-pill{display:none}}
+.chapter-rules{color:#c1cdde;font-size:13.5px;line-height:1.45;margin:12px 2px 4px}
+.mission-row.mission-exam{border-color:#c9a866;background:linear-gradient(142deg,#2a2b3e,#141c30)}
+.adventure-quiz .q-dots{flex-wrap:wrap;max-width:110px}
