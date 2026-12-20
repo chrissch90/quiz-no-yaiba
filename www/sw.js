@@ -1,7 +1,7 @@
 /* Quiz no Yaiba – Offline-Speicher. Bei jeder neuen Version VERSION erhöhen. */
-const VERSION='1.1.0';
+const VERSION='2.0.0';
 const CACHE='qny-'+VERSION;
-const FILES=['./','index.html','style.css','app.js','questions.js','sound.js','manifest.webmanifest','assets/moon-temple.png','assets/audio/dojo-v2.mp3','assets/audio/battle-v2.mp3','assets/icons/icon-192.png','assets/icons/favicon-32.png'];
+const FILES=['./','index.html','style.css','adventure.css','v3-bridge.css','online.css','moon-transition.css','app.js','online.js','online-config.js','moon-transition.js','questions.js','questions-castle.js','sound.js','manifest.webmanifest','assets/icon.jpg','assets/path.jpg','assets/night.jpg','assets/mist.jpg','assets/flame.jpg','assets/moon.jpg','assets/moon-temple.png','assets/intro/poster.jpg','assets/audio/moonlit-wisteria.mp3','assets/audio/trial-by-mind.mp3','assets/icons/icon-192.png','assets/icons/favicon-32.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('qny-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 /* Zuerst aus dem Netz (damit Updates sofort ankommen), ohne Netz aus dem Speicher. */

@@ -11,6 +11,7 @@ on:
       - package.json
       - assets/**
       - android-signing/**
+      - android-firebase/**
       - .github/workflows/android.yml
       - scripts/build-android.sh
 

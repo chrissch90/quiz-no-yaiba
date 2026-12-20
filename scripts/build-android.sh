@@ -13,8 +13,10 @@ npm install --no-audit --no-fund
 npm test
 
 npx cap add android
+# Firebase für Push-Nachrichten (Paket de.quiznoyaiba.app)
+cp android-firebase/google-services.json android/app/google-services.json
 sed -i "s/versionCode 1$/versionCode ${RUN}/" android/app/build.gradle
-sed -i "s/versionName \"1.0\"/versionName \"1.0.${RUN}\"/" android/app/build.gradle
+sed -i "s/versionName \"1.0\"/versionName \"2.0.${RUN}\"/" android/app/build.gradle
 grep -E "versionCode|versionName" android/app/build.gradle
 
 npx @capacitor/assets generate --android \

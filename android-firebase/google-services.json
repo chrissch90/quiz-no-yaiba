@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "730323820812",
+    "project_id": "quiz-no-yaiba",
+    "storage_bucket": "quiz-no-yaiba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:730323820812:android:d47af17ea95e786fb0a929",
+        "android_client_info": {
+          "package_name": "de.quiznoyaiba.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKSxohYRN0P7WyBiubbarW2WC_qXmyJ1Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
