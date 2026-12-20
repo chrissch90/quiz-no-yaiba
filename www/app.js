@@ -278,10 +278,10 @@ function finish(){
 }
 function examState(){if(!progress.exam||typeof progress.exam!=='object')progress.exam={passed:false,day:'',fails:0};const e=progress.exam;if(e.day!==today()){e.day=today();e.fails=0}return e}
 function trainingReqs(){return [
-  {label:'10 Quizrunden spielen',cur:Math.min(progress.rounds,10),goal:10},
-  {label:'Jede der 6 Kategorien einmal spielen',cur:Math.min(progress.catsPlayed.length,6),goal:6,hint:categories.map(c=>`<span class="cat-tick ${progress.catsPlayed.includes(c.id)?'on':''}" style="--accent:${c.accent}" title="${c.name}">${c.icon}</span>`).join('')},
-  {label:'3 Duelle gegen den Mond-Rivalen gewinnen',cur:Math.min(progress.wins,3),goal:3},
-  {label:'Station 2 erreichen: Glyzinienhain',cur:rankIndex()>=1?1:0,goal:1,sub:rankIndex()>=1?'':`Noch ${Math.max(0,ranks[1].min-progress.xp)} XP`}
+  {go:'start:mixed',label:'10 Quizrunden spielen',cur:Math.min(progress.rounds,10),goal:10},
+  {go:'cat',label:'Jede der 6 Kategorien einmal spielen',cur:Math.min(progress.catsPlayed.length,6),goal:6,hint:categories.map(c=>`<span class="cat-tick ${progress.catsPlayed.includes(c.id)?'on':''}" style="--accent:${c.accent}" title="${c.name}">${c.icon}</span>`).join('')},
+  {go:'start:duel',label:'3 Duelle gegen den Mond-Rivalen gewinnen',cur:Math.min(progress.wins,3),goal:3},
+  {go:'nav:map',label:'Station 2 erreichen: Glyzinienhain',cur:rankIndex()>=1?1:0,goal:1,sub:rankIndex()>=1?'':`Noch ${Math.max(0,ranks[1].min-progress.xp)} XP`}
 ]}
 function reqsDone(){return trainingReqs().every(r=>r.cur>=r.goal)}
 function examAvailable(){const e=examState();return !e.passed&&reqsDone()&&e.fails<3}
@@ -324,7 +324,7 @@ function arenaPage(){
   const examBtn=!done?'<button class="secondary" disabled>Erst die Ausbildung abschließen</button>':left<=0?'<button class="secondary" disabled>☽ Heute keine Versuche mehr – morgen wieder</button>':`<button class="primary" data-start="exam">試 &nbsp; Prüfung starten · Versuch ${e.fails+1} von 3</button>`;
   return `<div class="page-heading"><span class="eyebrow">ONLINE-ARENA</span><h1>Das versiegelte Tor</h1><p>Schließe die Ausbildung ab und bestehe die Abschlussprüfung. Dann öffnet sich das Tor zur Online-Arena.</p></div>
 <div class="arena-grid"><article class="card arena-card"><div class="gate-wrap">${gateSVG(false)}</div></article>
-<div class="pstack"><article class="card"><h3><span class="step-no">1</span> Ausbildung</h3><ul class="req-list">${reqs.map(r=>`<li class="${r.cur>=r.goal?'ok':''}"><span class="req-check" aria-hidden="true">${r.cur>=r.goal?'✓':''}</span><div><b>${r.label}</b>${r.hint?`<div class="cat-ticks">${r.hint}</div>`:''}<div class="progress"><i style="width:${r.cur/r.goal*100}%"></i></div><small>${r.cur>=r.goal?'Erledigt':r.sub||r.cur+' / '+r.goal}</small></div></li>`).join('')}</ul></article>
+<div class="pstack"><article class="card"><h3><span class="step-no">1</span> Ausbildung</h3><ul class="req-list">${reqs.map(r=>`<li class="${r.cur>=r.goal?'ok':'req-go'}" ${r.cur>=r.goal?'':`data-req="${r.go}" role="button" tabindex="0" aria-label="${r.label} – jetzt erledigen"`}><span class="req-check" aria-hidden="true">${r.cur>=r.goal?'✓':''}</span><div><b>${r.label}</b>${r.hint?`<div class="cat-ticks">${r.hint}</div>`:''}<div class="progress"><i style="width:${r.cur/r.goal*100}%"></i></div><small>${r.cur>=r.goal?'Erledigt':(r.sub||r.cur+' / '+r.goal)+' · Antippen zum Loslegen ›'}</small></div></li>`).join('')}</ul></article>
 <article class="card ${done?'exam-ready':''}"><h3><span class="step-no">2</span> Abschlussprüfung</h3><p class="empty">5 Fragen aus verschiedenen Kategorien, 15 Sekunden pro Frage. Mindestens 4 müssen richtig sein. Hilfen sind nicht erlaubt. Pro Tag hast du 3 Versuche.</p>${examBtn}</article></div></div>`;
 }
 function unlockScene(){
@@ -342,8 +342,10 @@ function confetti(n){if(typeof document.createElement!=='function'||reduceMotion
   for(let i=0;i<count;i++){const p=document.createElement('i'),c=cols[i%cols.length],w=7+Math.random()*9;p.style.cssText=`left:${(Math.random()*110-5).toFixed(1)}vw;width:${w.toFixed(1)}px;height:${(w*1.45).toFixed(1)}px;background:linear-gradient(165deg,${c[0]},${c[1]});--dx:${(Math.random()*240-60).toFixed(0)}px;--r0:${(Math.random()*360).toFixed(0)}deg;--r1:${(Math.random()*720+180).toFixed(0)}deg;--sway:${(14+Math.random()*26).toFixed(0)}px;animation-duration:${(3.2+Math.random()*2.6).toFixed(2)}s,${(1.4+Math.random()*1.2).toFixed(2)}s;animation-delay:${(Math.random()*1.4).toFixed(2)}s,0s;opacity:${(.65+Math.random()*.35).toFixed(2)}`;box.appendChild(p)}
   document.body.appendChild(box);setTimeout(()=>box.remove(),7600)}
 function resetProgress(){const name=progress.name,avatar=progress.avatar;progress={name,avatar,lives:LIFE_MAX,livesTs:Date.now(),coins:400,econ:2,owned:[],xpScale:2,dailyCount:0,streak:0,bestStreak:0,catsPlayed:[],exam:{passed:false,day:'',fails:0},wheel:{day:'',spins:0},missions:{},xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};progress.avatar=cleanAvatar(progress.avatar);save();render()}
+function reqGo(go){if(go==='cat'){const c=categories.find(c=>!progress.catsPlayed.includes(c.id));if(c)start('category',c.id);else goTo('categories');return}const [k,v]=go.split(':');if(k==='start')start(v);else navigate(v)}
 document.addEventListener('click',e=>{
   if(window.QnyMoonTransition&&window.QnyMoonTransition.busy)return;
+  const rq=e.target.closest&&e.target.closest('[data-req]');if(rq){sound.unlock();reqGo(rq.dataset.req);return}
   const g=e.target.closest&&e.target.closest('[data-gate]');if(g){navigate('arena');return}
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='soundToggle'){sound.toggle(page,Boolean(active?.answered));return}
@@ -373,7 +375,7 @@ document.addEventListener('click',e=>{
   if(b.id==='reset'){askConfirm('Alle Punkte, Münzen, Gegenstände und Erfolge auf diesem Gerät löschen?','Löschen').then(ok=>{if(ok)resetProgress()})}
 });
 (function(){const d=typeof document.getElementById==='function'?document.getElementById('wheelDialog'):null;if(!d||!d.addEventListener)return;d.addEventListener('cancel',e=>{if(wheelBusy)e.preventDefault()});d.addEventListener('close',()=>{if(page==='home')keepScrollRender();else updateHeader()});d.addEventListener('click',e=>{if(e.target===d&&!wheelBusy)closeWheel()})})();
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-gate]')){e.preventDefault();navigate('arena')}});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-gate]')){e.preventDefault();navigate('arena')}const rq=(e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-req]');if(rq){e.preventDefault();reqGo(rq.dataset.req)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.suspend?.();else sound.resume(page,Boolean(active?.answered))});
 document.addEventListener('change',e=>{if(e.target.id!=='castleToggle')return;progress.castlePack=e.target.checked;save();toast(e.target.checked?'城 Unendlichkeitsschloss aktiviert – neue Kategorie im Trainingsplatz':'Zusatzpaket ausgeschaltet')});
 document.addEventListener('input',e=>{if(e.target.id!=='musicVolume')return;const v=Number(e.target.value);sound.setVolume?.(v/100);const l=document.getElementById('volumeValue');if(l)l.textContent=v+'%'});
