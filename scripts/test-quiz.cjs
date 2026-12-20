@@ -15,6 +15,7 @@ const doc={getElementById:node,querySelector(sel){return node(sel)},querySelecto
 const win={QuizSound:sound,scrollTo(){}};
 const env=vm.createContext({document:doc,window:win,localStorage:{getItem:k=>state.storage.get(k)||null,setItem:(k,v)=>state.storage.set(k,v)},setInterval(fn){const id=++timerId;timers.set(id,fn);return id},clearInterval:id=>timers.delete(id),Date:FakeDate,confirm:()=>true,console});
 vm.runInContext(fs.readFileSync(path.join(root,'questions.js'),'utf8'),env);
+vm.runInContext(fs.readFileSync(path.join(root,'questions-castle.js'),'utf8'),env);
 vm.runInContext(fs.readFileSync(path.join(root,'app.js'),'utf8'),env);
 const evalApp=s=>vm.runInContext(s,env);
 function elapse(ms){now+=ms;[...timers.values()].forEach(fn=>fn())}
@@ -158,6 +159,15 @@ assert.match(node('#view').innerHTML,/Neue Mondkarte/);
 evalApp("goTo('home');selectWorld(1)");assert.equal(evalApp('page'),'quiz');assert.equal(evalApp('active.mission.w'),1);assert.equal(evalApp('active.questions.length'),7);
 evalApp("goTo('cards')");assert.match(node('#view').innerHTML,/collectible owned/);
 evalApp("goTo('adventure')");assert.match(node('#view').innerHTML,/Abschlussprüfung/);
+evalApp("resetProgress()");
+assert.equal(evalApp('castleOn()'),false);assert.equal(evalApp("playData().some(q=>q.cat==='castle')"),false);
+evalApp("progress.castlePack=true");assert.equal(evalApp('castleOn()'),false);
+evalApp("['wisteria','water','mist','flame'].forEach(id=>progress.missions[id+'-exam']=99)");
+assert.equal(evalApp('castleUnlocked()'),true);assert.equal(evalApp('castleOn()'),true);
+evalApp("start('category','castle')");assert.equal(evalApp("active.questions.every(q=>q.cat==='castle')"),true);assert.equal(evalApp('active.questions.length'),5);
+evalApp("goTo('categories')");assert.match(node('#view').innerHTML,/Unendlichkeitsschloss/);
+evalApp("goTo('profile')");assert.match(node('#view').innerHTML,/castleToggle/);
+console.log('Zusatzpaket: gesperrt bis Kapitel 4, Schieber, eigene Kategorie passed');
 console.log('Mondpfad: Runden (6–10 Fragen), 1 Fehler erlaubt, Abschlussprüfung aus den Runden, Sammelkarte passed');
 const audioEvents=[];
 class FakeAudio{constructor(url){this.url=url;this.paused=true;audioEvents.push(this)}pause(){this.paused=true}play(){this.paused=false;return Promise.resolve()}}
