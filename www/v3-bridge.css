@@ -64,3 +64,37 @@
 @media(max-width:800px){.mobile-nav{grid-template-columns:repeat(7,1fr)}.mobile-nav button{font-size:10px;padding:7px 0}.mobile-nav button span{font-size:20px}}
 
 @media(prefers-reduced-motion:reduce){.wheel-launch.is-new{animation:none}}
+
+/* Quiz passt auf eine Handy-Seite */
+@media(max-width:800px){
+ body.quiz-fit footer{display:none}
+ body.quiz-fit .main{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ body.quiz-fit .topbar{margin-bottom:8px}
+ #view[data-page="quiz"]{padding:8px 8px 10px;min-height:0}
+ .adventure-quiz .battle-context{display:none}
+ .adventure-quiz .quiz-header{margin-bottom:6px}
+ .adventure-quiz .quiz-header .ghost{padding:4px 6px}
+ .adventure-quiz .timer{padding:5px 11px;font-size:15px}
+ .adventure-quiz .vs-bar{padding:6px 10px;margin-bottom:8px;gap:6px}
+ .adventure-quiz .vs-bar .player-icon{width:34px;height:34px}
+ .adventure-quiz .vs-info small{font-size:11px;line-height:1.2}
+ .adventure-quiz .vs-mid strong{font-size:20px}
+ .adventure-quiz .question-perspective{margin-bottom:8px}
+ .adventure-quiz .question-rotator,.adventure-quiz .question-face,.adventure-quiz .question-back{min-height:var(--qmin,132px)}
+ .adventure-quiz .question-face{padding:12px 14px}
+ .adventure-quiz .question-face .question{font-size:clamp(19px,5.3vw,25px);margin-top:6px}
+ .adventure-quiz .question-back img{width:64px;height:64px}
+ .adventure-quiz .countdown-wrap{margin:0 0 8px}
+ .adventure-quiz .countdown-label{font-size:12px;margin-bottom:4px}
+ .adventure-quiz .answers{gap:7px}
+ .adventure-quiz .answer{min-height:50px;flex-direction:row;justify-content:flex-start;text-align:left;gap:8px;padding:8px 10px;font-size:14px}
+ .adventure-quiz .answer-letter{flex-shrink:0;width:22px;height:22px}
+ .adventure-quiz .helps{margin-top:8px;gap:7px}
+ .adventure-quiz .help{padding:8px 10px;min-height:0}
+ .adventure-quiz .feedback{margin-top:8px;padding:8px 12px;font-size:13.5px;line-height:1.35}
+ .adventure-quiz .quiz-actions{margin-top:8px}
+ .adventure-quiz .quiz-actions .empty{display:none}
+ .adventure-quiz .quiz-actions .primary{width:100%;padding:11px}
+ .adventure-quiz .rival-mark{top:50%;transform:translateY(-50%)}
+}
+@media(max-width:520px){.top-stats .xp-pill{display:none}}
