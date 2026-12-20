@@ -14,7 +14,8 @@ try{progress=JSON.parse(localStorage.getItem('quiz-no-yaiba-v1'))}catch{}
 if(!progress||typeof progress!=='object')progress={name:'Spieler',xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};
 progress={name:'Spieler',xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:'',...progress};
 if(progress.xpScale!==2){progress.xp=Math.round((progress.xp||0)/2);progress.xpScale=2}
-let page='home',active=null,tick=null,autoNext=null;
+if(!progress.missions||typeof progress.missions!=='object')progress.missions={};
+let page='home',active=null,tick=null,autoNext=null,renderedPage=null,revealTimer=null;
 const AUTO_NEXT_MS=1200;
 const QUESTION_SECONDS=15;
 const sound=window.QuizSound;
@@ -40,9 +41,48 @@ function updateHeader(){const av=document.querySelector('.topbar .avatar');if(av
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function cat(id){return categories.find(c=>c.id===id)}
 function today(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
+/* ---------- Mondpfad (V3): 5 Welten mit je 2 Prüfungen ---------- */
+const PASS_SCORE=3,MISSION_BONUS=10;
+const worlds=[
+ {id:'wisteria',name:'Glyzinienwald',symbol:'花',art:'wisteria',color:'#c8a9ff',text:'Unter violetten Blüten beginnt deine Reise.',card:'Segen der Glyzinien',missions:[['characters','Die ersten Gefährten'],['details','Die Botschaft der Krähe']]},
+ {id:'water',name:'Tempel des Wassers',symbol:'水',art:'water',color:'#90e8e3',text:'Folge der Strömung und meistere die Elemente.',card:'Siegel der Strömung',missions:[['breath','Die Kraft des Atems'],['story','Die nächste Mission']]},
+ {id:'mist',name:'Berg der Nebel',symbol:'霧',art:'mist',color:'#acd7f7',text:'Durchdringe den Nebel mit deinem Wissen.',card:'Wächter des Nebels',missions:[['hashira','Die Säulen des Korps'],[null,'Prüfung im Nebel']]},
+ {id:'flame',name:'Tal der Flammen',symbol:'炎',art:'flame',color:'#f9ba72',text:'Bewahre Ruhe, wenn die Nacht heller wird.',card:'Siegel der Flamme',missions:[['breath','Die Elemente der Stärke'],['demons','Geheimnisse der Nacht']]},
+ {id:'moon',name:'Festung des Mondes',symbol:'月',art:'moon',color:'#ead48e',text:'Dein Wissen führt dich bis zum Mondpalast.',card:'Krone des Mondes',missions:[['story','Die letzte Reise'],[null,'Die Mondprüfung']]}
+];
+let openedWorld=0;
+function missionKey(w,m){return worlds[w].id+'-'+m}
+function best(w,m){return Number((progress.missions||{})[missionKey(w,m)]||0)}
+function missionDone(w,m){return best(w,m)>=PASS_SCORE}
+function worldCleared(w){return worlds[w].missions.every((_,m)=>missionDone(w,m))}
+function unlockedWorld(w){return w===0||(worldCleared(w-1)&&unlockedWorld(w-1))}
+function missionOpen(w,m){return unlockedWorld(w)&&(m===0||missionDone(w,m-1))}
+function currentWorld(){const n=worlds.findIndex((_,i)=>!worldCleared(i));return n<0?worlds.length-1:n}
+function currentMission(w){const m=worlds[w].missions.findIndex((_,i)=>!missionDone(w,i));return m<0?0:m}
+function collected(){return worlds.filter((_,w)=>worldCleared(w)).length}
+function doneMissions(){return worlds.reduce((n,_,w)=>n+worlds[w].missions.filter((_,m)=>missionDone(w,m)).length,0)}
+function reduceMotion(){return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}
+const REVEAL_MS=1250;
 function rankCard(){const r=[...ranks].reverse().find(x=>progress.xp>=x.min)||ranks[0],next=ranks[ranks.indexOf(r)+1],pct=next?Math.max(0,Math.min(100,(progress.xp-r.min)/(next.min-r.min)*100)):100;return `<article class="card rank-card"><div class="rank-head"><span class="rank-medal">${r.icon}</span><div><h3>${r.name}</h3><small>Dein aktueller Rang</small></div></div><div class="progress" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><div class="progress-label"><span>${progress.xp} XP</span><span>${next?(next.min-progress.xp)+' XP bis '+next.name:'Höchster Rang'}</span></div><button class="map-link" data-nav="map"><span aria-hidden="true">道</span> Weiter auf der Weltkarte</button><div class="mini-stats"><div><b>${progress.rounds}</b><small>Quizrunden</small></div><div><b>${progress.wins}</b><small>Duellsiege</small></div></div></article>`}
 function categoryCard(c){return `<button class="category-card" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}" data-category="${c.id}"><span class="category-symbol" aria-hidden="true">${c.icon}</span><b>${c.name}</b><small>${c.sub}</small></button>`}
-function home(){return `<section class="hero"><div class="hero-copy"><div class="hero-kicker">Willkommen im Dojo</div><h1>Dein Wissen.<span>Deine Stärke.</span></h1><p>Teste dein Demon-Slayer-Wissen. 15 Sekunden pro Frage – steige zum Quiz-Hashira auf.</p><button class="primary" data-start="mixed">▶ &nbsp; Quiz starten</button></div>${heroWheel()}<div class="hero-seal" aria-hidden="true"><span>月</span><small>訓練 · DOJO</small></div></section><div class="dashboard-grid"><section><div class="section-heading"><h2>Dein nächstes Training</h2><button data-nav="categories">Alle Kategorien</button></div><div class="category-grid">${categories.map(categoryCard).join('')}</div></section><section class="stack"><div class="section-heading"><h2>Herausforderungen</h2></div><article class="card duel-card"><div class="label-chip">1 gegen 1</div><h3>Quiz-Duell</h3><p>Tritt gegen den Mond-Rivalen an. Wer kennt sich besser aus?</p><button class="duel-button" data-nav="duel">⚔ &nbsp; Duell spielen</button></article><article class="card daily-card"><h3>☽ &nbsp; Tagesmission</h3><p>${progress.daily===today()?'Heute erledigt! Du kannst weiter üben.':'5 Fragen. Verdiene dir deinen täglichen Trainingsbonus.'}</p><button class="secondary" data-start="daily">${progress.daily===today()?'Erneut üben':'Mission starten'}</button></article>${homeExtras()}${rankCard()}</section></div>`}
+function chapterMini(w,i){const open=unlockedWorld(i),done=worldCleared(i);return `<button class="chapter-tile art art-${w.art} ${!open?'chapter-locked':''}" data-world="${i}" ${!open?'aria-label="'+esc(w.name)+' – gesperrt"':''}><span class="tile-state">${done?'✓':open?'☽':'◆'}</span><span class="chapter-num">Kapitel ${i+1}</span><b>${w.name}</b><small>${done?'Gemeistert':open?'Entdecken':'Gesperrt'}</small></button>`}
+function home(){const w=currentWorld(),m=currentMission(w),wr=worlds[w],finished=doneMissions()===10;
+return `<section class="hero adventure-hero">${heroWheel()}<div class="hero-emblem" aria-hidden="true"><img src="assets/icon.jpg" alt=""></div><div class="hero-copy"><div class="hero-kicker">${doneMissions()?'Deine Reise geht weiter':'Deine Reise beginnt'}</div><h1>Pfad des<span>Mondes</span></h1><p>${finished?'Du hast alle fünf Welten gemeistert. Kehre zu deinen Prüfungen zurück.':esc(wr.name)+' · '+esc(wr.missions[m][1])}</p><div class="hero-actions"><button class="primary" data-nav="adventure">${doneMissions()?'Abenteuer fortsetzen':'Abenteuer beginnen'}</button><button class="hero-training" data-start="mixed">Freies Quiz</button></div><div class="hero-progress"><span>${doneMissions()} / 10 Prüfungen</span><div class="progress"><i style="width:${doneMissions()*10}%"></i></div></div></div></section>
+<section class="world-preview"><div class="section-heading"><h2>Deine Reise</h2><button data-nav="adventure">Mondpfad</button></div><div class="chapter-strip">${worlds.map(chapterMini).join('')}</div></section>
+<section class="home-shortcuts"><button class="shortcut" data-nav="cards"><img src="assets/icon.jpg" alt=""><div><b>Deine Mondkarten</b><small>${collected()} von 5 gesammelt</small></div><span>›</span></button><button class="shortcut" data-nav="duel"><span class="shortcut-symbol">⚔</span><div><b>Quiz-Duell</b><small>Mond-Rivale</small></div><span>›</span></button><button class="shortcut" data-nav="map"><span class="shortcut-symbol">道</span><div><b>Weltkarte</b><small>Station ${rankIndex()+1} · ${ranks[rankIndex()].place}</small></div><span>›</span></button><button class="shortcut" data-nav="achievements"><span class="shortcut-symbol">✦</span><div><b>Erfolge</b><small>${badges.filter(x=>x[3]()).length} von ${badges.length}</small></div><span>›</span></button></section>
+<div class="dashboard-grid"><section><div class="section-heading"><h2>Trainingsplatz</h2><button data-nav="categories">Alle Kategorien</button></div><div class="category-grid">${categories.map(categoryCard).join('')}</div></section>
+<section class="stack"><div class="section-heading"><h2>Dein Fortschritt</h2></div><article class="card daily-card"><h3>☽ Tagesmission</h3><p>${progress.daily===today()?'Heute erledigt! Du kannst weiter üben.':'5 Fragen. Verdiene dir deinen täglichen Trainingsbonus.'}</p><button class="secondary" data-start="daily">${progress.daily===today()?'Erneut üben':'Mission starten'}</button></article>${homeExtras()}${rankCard()}</section></div>`}
+function adventurePage(){const w=worlds[openedWorld],open=unlockedWorld(openedWorld),done=worldCleared(openedWorld);
+return `<div class="page-heading adventure-title"><h1>Pfad des Mondes</h1><p>${doneMissions()} von 10 Prüfungen gemeistert · ${collected()} von 5 Karten</p></div>
+<div class="adventure-layout"><section class="moon-map" aria-label="Abenteuerkarte"><div class="map-caption"><span>Fünf Welten</span><span>☽</span></div><div class="map-trail" aria-hidden="true"></div>
+${worlds.map((world,i)=>{const a=unlockedWorld(i),c=worldCleared(i),cls=(c?'cleared':a?'unlocked':'sealed')+(i===openedWorld?' selected':'');return `<button class="map-node node-${i} ${cls}" data-world="${i}" aria-pressed="${i===openedWorld}" aria-label="Kapitel ${i+1}: ${world.name}${a?'':' – gesperrt'}"><span class="map-seal" style="--chapter-color:${world.color}">${c?'✓':a?world.symbol:'◆'}</span><span class="map-label"><small>Kapitel ${i+1}</small><b>${world.name}</b></span></button>`}).join('')}</section>
+<section class="chapter-detail"><div class="chapter-banner art art-${w.art}"><span class="chapter-tag">Kapitel ${openedWorld+1}</span><h2>${w.name}</h2><p>${w.text}</p></div>
+${!open?`<div class="chapter-lock card"><b>Dieses Kapitel ist noch gesperrt.</b><p>Meistere zuerst ${worlds[openedWorld-1].name}.</p></div>`:''}
+<div class="mission-list">${w.missions.map(([category,title],m)=>{const ok=missionOpen(openedWorld,m),complete=missionDone(openedWorld,m),score=best(openedWorld,m);return `<button class="mission-row ${complete?'mission-done':''}" data-mission="${openedWorld}:${m}" ${ok?'':'disabled'}><span class="mission-icon">${complete?'✓':ok?(m===0?w.symbol:'✦'):'◆'}</span><span><b>${title}</b><small>${category?cat(category).name:'Alle Kategorien'} · 5 Fragen${score?' · Bestleistung '+score+'/5':''}</small></span><span class="mission-state">${complete?'Wiederholen':ok?'Kämpfen':'Gesperrt'}</span></button>`}).join('')}</div>
+<div class="collection-note"><img src="assets/icon.jpg" alt=""><div><b>${w.card}</b><small>${done?'Karte in deiner Sammlung':'Meistere beide Prüfungen mit mindestens 3 richtigen Antworten.'}</small></div></div>
+${done?'<button class="secondary full" data-nav="cards">Karte ansehen</button>':''}</section></div>`}
+function cardPage(){return `<div class="page-heading"><h1>Deine Mondkarten</h1><p>${collected()} von 5 gesammelt. Meistere ein Kapitel des Mondpfads, um seine Karte freizuschalten. Tippe auf eine gesammelte Karte, um sie umzudrehen.</p></div><div class="collectible-grid">${worlds.map((w,i)=>{const own=worldCleared(i);return `<button class="collectible ${own?'owned':'not-owned'}" data-flip="${i}" ${own?'aria-pressed="false"':'disabled'}><span class="collectible-inner"><span class="collectible-face art art-${w.art}"><span class="card-corner">${own?'✧':'◆'}</span><span class="card-sigil">${w.symbol}</span><span class="collectible-name">${w.card}<small>${own?w.name:'Noch gesperrt'}</small></span></span><span class="collectible-back"><img src="assets/icon.jpg" alt=""><b>${w.card}</b><small>${w.text}</small><span class="card-owned-label">Kapitel ${i+1} gemeistert</span></span></span></button>`}).join('')}</div><button class="primary cards-continue" data-nav="adventure">Zum Mondpfad</button>`}
+function selectWorld(w){if(!Number.isInteger(w)||w<0||w>=worlds.length)return;const already=page==='adventure';openedWorld=w;if(!already){goTo('adventure');return}keepScrollRender();if(typeof matchMedia==='function'&&matchMedia('(max-width: 800px)').matches)document.querySelector('.chapter-detail')?.scrollIntoView({behavior:reduceMotion()?'instant':'smooth',block:'start'})}
 function categoryPage(){return `<div class="page-heading"><span class="eyebrow">TRAININGSPLATZ</span><h1>Wähle deine Kategorie</h1><p>Jede Runde hat fünf Fragen. Du hast pro Frage 15 Sekunden Zeit.</p></div><div class="all-categories category-grid">${categories.map(categoryCard).join('')}</div><div style="margin-top:22px"><button class="primary" data-start="mixed">Alle Kategorien mischen</button></div>`}
 function scoreBoard(){return `<div class="scoreboard"><div class="player"><span class="player-icon av-icon">${avatarSVG(progress.avatar,{view:'33 16 54 54',w:43,h:43})}</span><div><small>${esc(progress.name)}</small><strong>${active?.score||0}</strong></div></div><span class="vs">VS</span><div class="player enemy"><span class="player-icon">☾</span><div><small>Mond-Rivale</small><strong>${active?.rival||0}</strong></div></div></div>`}
 function duelPage(){return `<div class="page-heading"><span class="eyebrow">DUELL-ARENA</span><h1>Das Mond-Duell</h1><p>Stelle dein Wissen unter Beweis – fünf Fragen, zwei Herausforderer.</p></div><div class="duel-intro"><div class="card duel-card"><span class="label-chip">COMPUTERGEGNER</span><h3>Dein Gegner wartet</h3><p>Du hast 15 Sekunden für jede Frage. Für jede richtige Antwort gibt es einen Punkt. Der Computer-Rivale beantwortet dieselben Fragen mit simulierten Ergebnissen.</p>${scoreBoard()}<button class="primary" data-start="duel">⚔ &nbsp; Duell beginnen</button></div></div>`}
@@ -59,26 +99,29 @@ const badges=[
  B('鶴','Kranich-Reise','Den Kranichsee erreichen',()=>rankIndex()+1,6),
  B('剣','Duell-Meister','50 Duelle gewinnen',()=>progress.wins,50),
  B('◈','Ausdauer','150 Quizrunden spielen',()=>progress.rounds,150),
- B('♛','Quiz-Hashira','Den Gipfeltempel erreichen',()=>rankIndex()+1,12)
+ B('♛','Quiz-Hashira','Den Gipfeltempel erreichen',()=>rankIndex()+1,12),
+ B('水','Wanderer des Mondes','Ein Kapitel des Mondpfads meistern',()=>collected(),1),
+ B('月','Mondlegende','Alle fünf Kapitel des Mondpfads meistern',()=>collected(),5)
 ];
 function achievementPage(){return `<div class="page-heading"><span class="eyebrow">DEINE SAMMLUNG</span><h1>Erfolge</h1><p>${badges.filter(b=>b[3]()).length} von ${badges.length} Abzeichen freigeschaltet. Jedes Abzeichen ist ein echtes Ziel – manche brauchen Wochen.</p></div><div class="achievement-grid">${badges.map(b=>{const [cur,goal]=b[4](),done=b[3]();return `<article class="card achievement ${done?'':'locked'}"><div class="achievement-symbol">${b[0]}</div><b>${b[1]}</b><small>${b[2]}</small><div class="progress"><i style="width:${cur/goal*100}%"></i></div><small>${done?'✓ Freigeschaltet':cur+' / '+goal}</small></article>`}).join('')}</div>`}
-function profilePage(){return `<div class="page-heading"><span class="eyebrow">DEIN PROFIL</span><h1>Mein Trainingsweg</h1><p>Deine Fortschritte und deine Figur werden auf diesem Gerät gespeichert.</p></div><div class="profile-grid"><div class="pstack">${charCard()}</div><div class="pstack"><article class="card"><div class="av-title"><h3>Figur gestalten</h3><button class="secondary small" id="avRandom">⟳ Zufällig</button></div>${avatarEditor()}</article><article class="card"><h3>Dein Spielername</h3><form id="nameForm"><label for="name" class="form-label">Name</label><input id="name" class="name-input" value="${esc(progress.name)}" maxlength="24" required><button class="primary" type="submit">Speichern</button></form></article><article class="card"><h3>Letzte Missionen</h3>${progress.history.length?`<ul class="history-list">${progress.history.slice(0,8).map(h=>`<li><span>${esc(h.label)}</span><b>${h.score}/5</b></li>`).join('')}</ul>`:'<p class="empty">Du hast noch keine Quizrunde abgeschlossen.</p>'}<p class="empty">Trefferquote: ${progress.total?Math.round(progress.correct/progress.total*100):0}%</p><button class="danger" id="reset">Fortschritt zurücksetzen</button></article></div></div>`}
-function render(){clearInterval(tick);document.querySelectorAll('[data-nav]').forEach(x=>{x.classList.toggle('active',x.dataset.nav===page);if(x.matches('nav button')){if(x.dataset.nav===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')}});document.querySelectorAll('.nav[data-nav="wheel"]').forEach(b=>{b.hidden=!wheelUnlocked()});const fn={home,map:mapPage,shop:shopPage,wheel:wheelPage,arena:arenaPage,categories:categoryPage,duel:duelPage,achievements:achievementPage,profile:profilePage,quiz:quizPage,result:resultPage};view.innerHTML=fn[page]();updateHeader();sound.sync(page,Boolean(active?.answered));if(page==='quiz'&&!active.answered)startTimer();window.scrollTo({top:0,behavior:'instant'});if(page==='map'&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>document.getElementById('mapFigure')?.scrollIntoView({block:'center',behavior:'instant'}))}
+function profilePage(){return `<div class="page-heading"><span class="eyebrow">DEIN PROFIL</span><h1>Mein Trainingsweg</h1><p>Deine Fortschritte und deine Figur werden auf diesem Gerät gespeichert.</p></div><div class="profile-grid"><div class="pstack">${charCard()}</div><div class="pstack"><article class="card"><div class="av-title"><h3>Figur gestalten</h3><button class="secondary small" id="avRandom">⟳ Zufällig</button></div>${avatarEditor()}</article><article class="card audio-settings"><h3>Musik &amp; Ton</h3><label for="musicVolume">Musiklautstärke <b id="volumeValue">${Math.round((sound.getVolume?.()??.8)*100)}%</b></label><input id="musicVolume" type="range" min="0" max="100" step="5" value="${Math.round((sound.getVolume?.()??.8)*100)}"><p class="empty">Menü: Moonlit Wisteria · Kampf: Trial by Mind</p></article><article class="card"><h3>Deine Sammlung</h3><p class="empty">${COIN} ${progress.coins} Mondmünzen · ${collected()} von 5 Mondkarten</p><button class="secondary full" data-nav="cards">Mondkarten ansehen</button><button class="secondary full" data-nav="achievements">Erfolge ansehen</button></article><article class="card"><h3>Dein Spielername</h3><form id="nameForm"><label for="name" class="form-label">Name</label><input id="name" class="name-input" value="${esc(progress.name)}" maxlength="24" required><button class="primary" type="submit">Speichern</button></form></article><article class="card"><h3>Letzte Missionen</h3>${progress.history.length?`<ul class="history-list">${progress.history.slice(0,8).map(h=>`<li><span>${esc(h.label)}</span><b>${h.score}/5</b></li>`).join('')}</ul>`:'<p class="empty">Du hast noch keine Quizrunde abgeschlossen.</p>'}<p class="empty">Trefferquote: ${progress.total?Math.round(progress.correct/progress.total*100):0}%</p><button class="danger" id="reset">Fortschritt zurücksetzen</button></article></div></div>`}
+function render(){clearInterval(tick);document.querySelectorAll('[data-nav]').forEach(x=>{x.classList.toggle('active',x.dataset.nav===page);if(x.matches('nav button')){if(x.dataset.nav===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')}});document.querySelectorAll('.nav[data-nav="wheel"]').forEach(b=>{b.hidden=!wheelUnlocked()});const fn={home,adventure:adventurePage,cards:cardPage,map:mapPage,shop:shopPage,wheel:wheelPage,arena:arenaPage,categories:categoryPage,duel:duelPage,achievements:achievementPage,profile:profilePage,quiz:quizPage,result:resultPage};view.innerHTML=fn[page]();if(view.dataset)view.dataset.page=page;updateHeader();sound.sync(page,Boolean(active?.answered));if(renderedPage!==page&&view.classList&&typeof view.classList.remove==='function'){view.classList.remove('scene-enter');void view.offsetWidth;view.classList.add('scene-enter')}renderedPage=page;if(page==='quiz'&&!active.answered){if(active.revealing)runReveal();else startTimer()}window.scrollTo({top:0,behavior:'instant'});if(page==='map'&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>document.getElementById('mapFigure')?.scrollIntoView({block:'center',behavior:'instant'}))}
 function askConfirm(msg,yes){return new Promise(resolve=>{if(document.querySelector('.confirm-overlay'))return resolve(false);const o=document.createElement('div');o.className='confirm-overlay';o.innerHTML=`<div class="card confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmText"><p id="confirmText">${esc(msg)}</p><div class="result-actions"><button class="secondary" data-confirm="no">Abbrechen</button><button class="primary" data-confirm="yes">${esc(yes||'Ja')}</button></div></div>`;const done=ok=>{o.remove();document.removeEventListener('keydown',key,true);resolve(ok)};const key=e=>{if(e.key==='Escape'){e.preventDefault();done(false)}};o.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-confirm]');if(b)done(b.dataset.confirm==='yes');else if(e.target===o)done(false)});document.addEventListener('keydown',key,true);document.body.appendChild(o);o.querySelector('[data-confirm="no"]').focus()})}
-function navigate(p){if(page==='quiz'){askConfirm('Möchtest du die aktuelle Runde wirklich verlassen?','Verlassen').then(ok=>{if(ok)goTo(p)});return}goTo(p)}
-function goTo(p){clearInterval(tick);if(typeof clearTimeout==='function')clearTimeout(autoNext);active=null;page=p;render()}
+function navigate(p){if(p==='wheel'){openWheel();return}if(page==='quiz'){askConfirm('Möchtest du die aktuelle Runde wirklich verlassen?','Verlassen').then(ok=>{if(ok)goTo(p)});return}goTo(p)}
+function goTo(p){if(p==='wheel'){openWheel();return}if(p==='adventure'&&page!=='adventure'&&page!=='result')openedWorld=currentWorld();clearInterval(tick);if(typeof clearTimeout==='function')clearTimeout(revealTimer);if(typeof clearTimeout==='function')clearTimeout(autoNext);active=null;page=p;render()}
 const HELP={fifty:80,skip:250};
 const NO_HELP_MODES=['exam','online'];
 function pickExam(){return shuffle(categories).slice(0,5).map(c=>shuffle(data.filter(q=>q.cat===c.id))[0]).filter(Boolean)}
-function start(mode,category){
+function start(mode,category,mission=null){
   clearInterval(tick);
   if(mode==='exam'&&!examAvailable())return;
+  if(mode==='adventure'&&(!mission||!missionOpen(mission.w,mission.m)))return;
   if(LIFE_MODES.includes(mode)){syncLives();if(progress.lives<=0){noLivesDialog();return}}
   let available=category?data.filter(q=>q.cat===category):data;
   let selected=shuffle(available).slice(0,5);
   if(mode==='daily'){const seed=today().split('-').reduce((a,b)=>a*31+Number(b),17),pick=[];for(let k=0;pick.length<5&&k<60;k++){const q=data[(seed+k*37)%data.length];if(!pick.includes(q))pick.push(q)}selected=pick}
   if(mode==='exam')selected=pickExam();
-  active={mode,category,questions:selected.map(q=>({...q,choices:shuffle(q.choices)})),index:0,score:0,rival:0,answered:false,chosen:null,seconds:QUESTION_SECONDS,deadline:null,earned:0,coins:0,finalized:false,results:[],rivalResults:[],rivalChoice:null,hidden:[],helpUsed:false,skipped:0,wasSkip:false,animDone:false};
+  active={mode,category,questions:selected.map(q=>({...q,choices:shuffle(q.choices)})),index:0,score:0,rival:0,answered:false,chosen:null,seconds:QUESTION_SECONDS,deadline:null,earned:0,coins:0,finalized:false,results:[],rivalResults:[],rivalChoice:null,hidden:[],helpUsed:false,skipped:0,wasSkip:false,animDone:false,mission,revealing:true};
   page='quiz';render();
 }
 function dots(res,rival){return `<div class="q-dots" aria-hidden="true">${[0,1,2,3,4].map(i=>`<i class="${res[i]===true?'ok':res[i]===false?'bad':(!rival&&i===active.index)?'now':''}"></i>`).join('')}</div>`}
@@ -89,17 +132,18 @@ function helpBar(){
   const btn=(k,icon,label)=>`<button class="help" data-help="${k}" ${used||progress.coins<HELP[k]?'disabled':''}><span class="help-icon" aria-hidden="true">${icon}</span><span class="help-name">${label}</span><span class="help-price">${COIN} ${HELP[k]}</span></button>`;
   return `<div class="helps">${btn('fifty','½','50/50')}${btn('skip','⤼','Überspringen')}</div>`;
 }
-function quizPage(){const q=active.questions[active.index],answered=active.answered,valid=active.chosen===q.correct,c=cat(q.cat),duel=active.mode==='duel',exam=active.mode==='exam';
-const roundName=duel?'Mond-Rivale':exam?'Abschlussprüfung':active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz';
-const roundIcon=duel?'☾':exam?'試':active.mode==='daily'?'☽':active.category?cat(active.category).icon:'✦';
-const anim=!active.animDone;active.animDone=true;
-const fx=answered?(valid?'hit':'miss'):(anim?'enter':'');
+function quizPage(){const q=active.questions[active.index],answered=active.answered,valid=active.chosen===q.correct,c=cat(q.cat),duel=active.mode==='duel',exam=active.mode==='exam',mission=active.mission,wr=mission?worlds[mission.w]:null;
+const roundName=duel?'Mond-Rivale':exam?'Abschlussprüfung':wr?wr.missions[mission.m][1]:active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz';
+const roundIcon=duel?'☾':exam?'試':wr?wr.symbol:active.mode==='daily'?'☽':active.category?cat(active.category).icon:'✦';
+const fx=answered?(valid?'hit':'miss'):'';
 const fb=answered?(active.wasSkip?'⤼ Übersprungen – zählt als richtig.':valid?'✓ Richtig!':active.chosen===null?(active.lostTimeout?'Zeit abgelaufen! −1 Atem':'Zeit abgelaufen!'):'Leider falsch!'):'';
-return `<section class="quiz-shell qd"><div class="quiz-header"><button class="ghost" data-nav="${duel?'duel':exam?'arena':'home'}">✕ &nbsp; Runde verlassen</button><span class="timer ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="timer" role="timer" aria-live="off"><span class="timer-clock" aria-hidden="true">◷</span> <b id="timerSeconds">${active.seconds} s</b></span></div>
-<div class="vs-bar"><div class="vs-side"><span class="player-icon av-icon">${avatarSVG(progress.avatar,{view:'33 16 54 54',w:40,h:40})}</span><div class="vs-info"><b>${esc(progress.name)}</b>${dots(active.results)}</div></div><div class="vs-mid"><small>Frage ${active.index+1} / 5</small><strong>${duel?active.score+' : '+active.rival:active.score+' ✓'}</strong></div><div class="vs-side right"><div class="vs-info"><b>${esc(roundName)}</b>${duel?dots(active.rivalResults,true):exam?'<small>4 von 5 zum Bestehen</small>':'<small>5 Fragen · 15 s</small>'}</div><span class="player-icon">${roundIcon}</span></div></div>
-<article class="q-card ${fx}" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}"><span class="q-cat"><span aria-hidden="true">${c.icon}</span> ${c.name}</span><h1 class="question">${esc(q.q)}</h1>${answered?`<div class="q-feedback ${valid?'ok':'bad'}"><b>${fb}</b> ${esc(q.info)}</div>`:''}<div class="countdown-track ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="countdownTrack" aria-hidden="true"><i id="countdownFill" style="width:${active.seconds/QUESTION_SECONDS*100}%"></i></div></article>
-<div class="answers">${q.choices.map((choice,i)=>{const gone=!answered&&active.hidden.includes(choice);return `<button class="answer ${answered?(choice===q.correct?'correct':choice===active.chosen&&!active.wasSkip?'wrong':''):(anim?'enter':'')} ${gone?'gone':''}" style="--i:${i}" data-answer="${i}" ${answered||gone?'disabled':''} ${gone?'aria-hidden="true"':''}><span>${esc(choice)}</span>${duel&&answered&&choice===active.rivalChoice?'<span class="rival-mark" title="Antwort des Mond-Rivalen">☾</span>':''}</button>`}).join('')}</div>
-${answered?`<div class="quiz-actions"><span class="empty">${exam?'':valid&&!active.wasSkip?'+10 XP · +2 Münzen':valid?'+10 XP':''}</span><button class="primary auto-next" id="next">${active.index===4?'Ergebnis anzeigen':'Nächste Frage'}</button></div>`:helpBar()}</section>`}
+const rev=active.revealing&&!answered;
+return `<section class="quiz-shell qd adventure-quiz">${wr?`<div class="battle-context art art-${wr.art}"><div><small>${wr.name}</small><b>${wr.missions[mission.m][1]}</b></div><span>${wr.symbol}</span></div>`:''}<div class="quiz-header"><button class="ghost" data-nav="${duel?'duel':exam?'arena':wr?'adventure':'home'}">✕ &nbsp; <span>Verlassen</span></button><span class="timer ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="timer" role="timer" aria-live="off"><span class="timer-clock" aria-hidden="true">◷</span> <b id="timerSeconds">${active.seconds} s</b></span></div>
+<div class="vs-bar"><div class="vs-side"><span class="player-icon av-icon">${avatarSVG(progress.avatar,{view:'33 16 54 54',w:40,h:40})}</span><div class="vs-info"><b>${esc(progress.name)}</b>${dots(active.results)}</div></div><div class="vs-mid"><small>Frage ${active.index+1} / 5</small><strong>${duel?active.score+' : '+active.rival:active.score+' ✓'}</strong></div><div class="vs-side right"><div class="vs-info"><b>${esc(roundName)}</b>${duel?dots(active.rivalResults,true):exam?'<small>4 von 5 zum Bestehen</small>':wr?'<small>3 von 5 zum Bestehen</small>':'<small>5 Fragen · 15 s</small>'}</div><span class="player-icon">${roundIcon}</span></div></div>
+<article id="quizPanel" class="quiz-panel ${rev?'revealing':''} ${answered?'answered':''}"><div class="question-perspective"><div class="question-rotator"><div class="question-face q-face ${fx}" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}"><div class="question-label">${c.icon} &nbsp;${c.name}</div><h1 class="question">${esc(q.q)}</h1></div><div class="question-back"><img src="assets/icon.jpg" alt=""><span>Quiz no Yaiba</span></div></div></div>
+<div class="countdown-wrap"><div class="countdown-label"><span>${rev?'Bereit machen':answered?'Runde läuft':'Verbleibende Zeit'}</span><span>✧ ${active.score} richtig</span></div><div class="countdown-track ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="countdownTrack" aria-hidden="true"><i id="countdownFill" style="width:${active.seconds/QUESTION_SECONDS*100}%"></i></div></div>
+<div class="answers">${q.choices.map((choice,i)=>{const gone=!answered&&active.hidden.includes(choice);return `<button class="answer ${answered?(choice===q.correct?'correct':choice===active.chosen&&!active.wasSkip?'wrong':''):''} ${gone?'gone':''}" data-answer="${i}" ${answered||gone||rev?'disabled':''} ${gone?'aria-hidden="true"':''}><span class="answer-letter">${'ABCD'[i]}</span><span>${esc(choice)}</span>${duel&&answered&&choice===active.rivalChoice?'<span class="rival-mark" title="Antwort des Mond-Rivalen">☾</span>':''}</button>`}).join('')}</div>
+${answered?`<div class="feedback ${valid?'':'incorrect'}" aria-live="polite"><b>${fb}</b> ${esc(q.info)}</div><div class="quiz-actions"><span class="empty">${exam?'':valid&&!active.wasSkip?'+10 XP · +2 Münzen':valid?'+10 XP':''}</span><button class="primary auto-next" id="next">${active.index===4?'Ergebnis anzeigen':'Nächste Frage'}</button></div>`:helpBar()}</article></section>`}
 function startTimer(){
   clearInterval(tick);
   const timer=document.getElementById('timer'),secondsText=document.getElementById('timerSeconds');
@@ -123,9 +167,12 @@ function startTimer(){
   tick=setInterval(refresh,80);
   refresh();
 }
+function unreveal(){active.revealing=false;try{document.querySelectorAll('[data-answer]').forEach(b=>{if(!(b.classList&&b.classList.contains&&b.classList.contains('gone')))b.disabled=false});const p=document.getElementById('quizPanel');if(p&&p.classList&&p.classList.remove)p.classList.remove('revealing');const l=document.querySelector('.countdown-label span');if(l)l.textContent='Verbleibende Zeit'}catch{}startTimer()}
+function runReveal(){if(typeof setTimeout!=='function'||reduceMotion()){unreveal();return}
+  clearTimeout(revealTimer);const run=active,idx=active.index;revealTimer=setTimeout(()=>{if(page!=='quiz'||active!==run||active.index!==idx||active.answered)return;unreveal()},REVEAL_MS)}
 function rivalMove(q){if(active.mode!=='duel')return;const rOk=Math.random()<.58;if(rOk)active.rival++;active.rivalResults[active.index]=rOk;const wrong=q.choices.filter(x=>x!==q.correct);active.rivalChoice=rOk?q.correct:wrong[Math.floor(Math.random()*wrong.length)]}
 function answer(i){
-  if(page!=='quiz'||!active||active.answered)return;
+  if(page!=='quiz'||!active||active.answered||active.revealing)return;
   clearInterval(tick);
   if(active.deadline){
     active.seconds=Math.max(0,Math.ceil((active.deadline-Date.now())/1000));
@@ -148,7 +195,7 @@ function answer(i){
   scheduleNext();
 }
 function useHelp(type){
-  if(page!=='quiz'||!active||active.answered||active.helpUsed||NO_HELP_MODES.includes(active.mode))return;
+  if(page!=='quiz'||!active||active.answered||active.revealing||active.helpUsed||NO_HELP_MODES.includes(active.mode))return;
   const price=HELP[type];if(!price||progress.coins<price)return;
   const q=active.questions[active.index];
   progress.coins-=price;active.helpUsed=true;save();
@@ -163,7 +210,7 @@ function scheduleNext(){
   const run=active,idx=active.index;
   autoNext=setTimeout(()=>{if(page==='quiz'&&active===run&&active.answered&&active.index===idx)next()},AUTO_NEXT_MS);
 }
-function next(){if(typeof clearTimeout==='function')clearTimeout(autoNext);if(!active?.answered)return;if(active.index===4){finish();return}active.index++;active.answered=false;active.chosen=null;active.seconds=QUESTION_SECONDS;active.deadline=null;active.hidden=[];active.helpUsed=false;active.wasSkip=false;active.animDone=false;render()}
+function next(){if(typeof clearTimeout==='function')clearTimeout(autoNext);if(!active?.answered)return;if(active.index===4){finish();return}active.index++;active.answered=false;active.chosen=null;active.seconds=QUESTION_SECONDS;active.deadline=null;active.hidden=[];active.helpUsed=false;active.wasSkip=false;active.animDone=false;active.revealing=true;render()}
 function finish(){
   if(active.finalized)return;active.finalized=true;
   if(active.mode==='exam'){finishExam();return}
@@ -172,6 +219,7 @@ function finish(){
   if(s>0)rw.push({label:'Runde abgeschlossen',xp:5,coins:5});
   if(s===5)rw.push({label:'Alle 5 richtig',xp:0,coins:5});
   if(duelWin)rw.push({label:'Duell gewonnen',xp:0,coins:10});
+  if(active.mode==='adventure'&&active.mission){const {w,m}=active.mission,hadWorld=worldCleared(w),hadMission=missionDone(w,m);progress.missions[missionKey(w,m)]=Math.max(best(w,m),s);active.newMission=!hadMission&&missionDone(w,m);active.newCard=!hadWorld&&worldCleared(w);if(active.newMission)rw.push({label:'Prüfung erstmals bestanden',xp:0,coins:MISSION_BONUS})}
   if(active.mode==='daily'&&progress.daily!==today()&&s>0){rw.push({label:'Tagesmission erfüllt',xp:15,coins:15});progress.daily=today();progress.dailyCount=(progress.dailyCount||0)+1}
   active.rewards=rw;active.earned=rw.reduce((a,r)=>a+r.xp,0);active.coins=rw.reduce((a,r)=>a+r.coins,0);
   progress.coins+=active.coins;progress.xp+=active.earned;progress.rounds++;progress.correct+=s;progress.total+=5;
@@ -180,10 +228,10 @@ function finish(){
   active.roundLifeLost=false;if(s<3&&LIFE_MODES.includes(active.mode)){active.roundLifeLost=loseLife();if(active.roundLifeLost)active.livesLost=(active.livesLost||0)+1}
   active.rankUp=rankIndex()>rankBefore;if(active.rankUp)gainLives(LIFE_MAX);
   if(active.mode==='category'&&active.category&&!progress.catsPlayed.includes(active.category))progress.catsPlayed.push(active.category);
-  progress.history.unshift({label:active.mode==='duel'?'Quiz-Duell':active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz',score:s});progress.history=progress.history.slice(0,10);
+  progress.history.unshift({label:active.mission?worlds[active.mission.w].missions[active.mission.m][1]:active.mode==='duel'?'Quiz-Duell':active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz',score:s});progress.history=progress.history.slice(0,10);
   save();page='result';sound.effect('finish');render();
   if(active.rankUp&&typeof setTimeout==='function')setTimeout(()=>toast(`✦ Rangaufstieg: ${ranks[rankIndex()].name}! Atem voll aufgefüllt.`),600);
-  if(active.wheelUnlockedNow&&typeof setTimeout==='function')setTimeout(()=>toast('☸ Glücksrad freigeschaltet! Du findest es oben im Dojo.'),active.rankUp?3200:600);
+  if(active.wheelUnlockedNow&&typeof setTimeout==='function')setTimeout(()=>toast('☸ Mondrad freigeschaltet! Du findest es oben in der Hauptkachel.'),active.rankUp?3200:600);
 }
 function examState(){if(!progress.exam||typeof progress.exam!=='object')progress.exam={passed:false,day:'',fails:0};const e=progress.exam;if(e.day!==today()){e.day=today();e.fails=0}return e}
 function trainingReqs(){return [
@@ -200,12 +248,13 @@ function resultPage(){
   if(active.mode==='exam'){const e=examState(),ok=active.examPassed,left=3-e.fails;
     return `<section class="card result"><div class="result-icon">${ok?'門':'試'}</div><h1>${ok?'Prüfung bestanden!':'Noch nicht bestanden'}</h1><p>${ok?'Das Tor zur Online-Arena öffnet sich.':left>0?`Du brauchst 4 von 5 richtigen Antworten. Du hast heute noch ${left} ${left===1?'Versuch':'Versuche'}.`:'Für heute sind alle 3 Versuche verbraucht. Morgen kannst du es wieder versuchen.'}</p><div class="result-score"><div><b>${active.score}/5</b><small>Richtig</small></div></div><div class="result-actions">${!ok&&left>0?'<button class="primary" id="replay">Nochmal versuchen</button>':''}<button class="${ok||left<=0?'primary':'secondary'}" data-nav="arena">Zur Arena</button></div></section>`}
   const sc=active.score;
-  const title=active.mode==='duel'?(sc>active.rival?'Duell gewonnen!':sc===active.rival?'Unentschieden!':'Gut gekämpft!'):sc===5?'Meisterleistung!':sc>=3?'Stark gemacht!':sc===2?'Weiter üben!':'Nicht aufgeben!';
+  const title=active.mission?(sc>=PASS_SCORE?'Prüfung gemeistert!':'Gut gekämpft!'):active.mode==='duel'?(sc>active.rival?'Duell gewonnen!':sc===active.rival?'Unentschieden!':'Gut gekämpft!'):sc===5?'Meisterleistung!':sc>=3?'Stark gemacht!':sc===2?'Weiter üben!':'Nicht aufgeben!';
   const icon=sc===5?'♛':sc>=3?'✦':'☽';
   const lines=(active.rewards||[]).map(r=>`<li><span>${r.label}</span><b>${r.xp?'+'+r.xp+' XP':''}${r.xp&&r.coins?' · ':''}${r.coins?'+'+r.coins+' 月':''}</b></li>`).join('');
   const lost=active.livesLost||0;
   const lifeNote=lost?`<p class="life-note">${livesHtml()}<span>−${lost} Atem${active.roundLifeLost?' (weniger als 3 richtig)':''}</span></p>`:'';
-  return `<section class="card result"><div class="result-icon">${icon}</div><h1>${title}</h1><p>${active.mode==='duel'?'Du '+sc+' : '+active.rival+' Mond-Rivale. ':''}${sc===0?'Diesmal gab es keine Belohnung – beim nächsten Mal klappt es!':'Jede Runde bringt dich deinem nächsten Rang näher.'}</p><div class="result-score"><div><b>${sc}/5</b><small>Richtig</small></div><div><b>+${active.earned}</b><small>XP erhalten</small></div><div class="coin-score"><b>+${active.coins||0}</b><small>Mondmünzen</small></div></div>${lines?`<ul class="reward-list">${lines}</ul>`:''}${lifeNote}${active.wheelUnlockedNow?'<p class="unlock-note">☸ Neu freigeschaltet: das Glücksrad!</p>':''}<div class="result-actions"><button class="primary result-next" data-nav="${active.mode==='duel'?'duel':'home'}">Weiter &nbsp;›</button></div></section>`
+  const wr=active.mission?worlds[active.mission.w]:null,cardRw=active.newCard?`<div class="card-reward art art-${wr.art}"><span>✦ Neue Mondkarte</span><b>${wr.card}</b><small>${active.mission.w<4?'Das nächste Kapitel ist freigeschaltet.':'Alle Kapitel gemeistert!'}</small><button class="secondary" data-nav="cards">Karte ansehen</button></div>`:active.mission&&sc<PASS_SCORE?'<p class="unlock-note">Mit mindestens 3 richtigen Antworten öffnet sich die nächste Prüfung.</p>':'';
+  return `<section class="card result victory-result"><div class="victory-emblem"><img src="assets/icon.jpg" alt=""></div><h1>${title}</h1><p>${active.mode==='duel'?'Du '+sc+' : '+active.rival+' Mond-Rivale. ':''}${sc===0?'Diesmal gab es keine Belohnung – beim nächsten Mal klappt es!':'Jede Runde bringt dich deinem nächsten Rang näher.'}</p><div class="result-score"><div><b>${sc}/5</b><small>Richtig</small></div><div><b>+${active.earned}</b><small>XP erhalten</small></div><div class="coin-score"><b>+${active.coins||0}</b><small>Mondmünzen</small></div></div>${lines?`<ul class="reward-list">${lines}</ul>`:''}${cardRw}${lifeNote}${active.wheelUnlockedNow?'<p class="unlock-note">☸ Neu freigeschaltet: das Mondrad!</p>':''}<div class="result-actions"><button class="primary result-next" data-nav="${active.mode==='duel'?'duel':active.mission?'adventure':'home'}">Weiter &nbsp;›</button></div></section>`
 }
 function gateSVG(open,cls=''){
   return `<svg class="gate-svg ${open?'open':'closed'} ${cls}" viewBox="0 0 200 170" role="img" aria-label="${open?'Geöffnetes Tor zur Online-Arena':'Versiegeltes Tor zur Online-Arena'}">
@@ -244,7 +293,7 @@ function unlockScene(){
   o.querySelector('#unlockOk').focus();
 }
 function confetti(n){if(typeof document.createElement!=='function')return;const cols=['#e8c67d','#5de6c7','#c8a9ff','#e9859b','#93d4ff'];for(let i=0;i<n;i++){const c=document.createElement('i');c.className='confetti';c.style.left=Math.random()*100+'vw';c.style.background=cols[i%5];c.style.setProperty('--dx',(Math.random()*160-80)+'px');c.style.setProperty('--r',(Math.random()*720)+'deg');c.style.animationDuration=(1.6+Math.random()*1.4)+'s';c.style.animationDelay=(Math.random()*.3)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),3500)}}
-function resetProgress(){const name=progress.name,avatar=progress.avatar;progress={name,avatar,lives:LIFE_MAX,livesTs:Date.now(),coins:400,econ:2,owned:[],xpScale:2,dailyCount:0,streak:0,bestStreak:0,catsPlayed:[],exam:{passed:false,day:'',fails:0},wheel:{day:'',spins:0},xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};progress.avatar=cleanAvatar(progress.avatar);save();render()}
+function resetProgress(){const name=progress.name,avatar=progress.avatar;progress={name,avatar,lives:LIFE_MAX,livesTs:Date.now(),coins:400,econ:2,owned:[],xpScale:2,dailyCount:0,streak:0,bestStreak:0,catsPlayed:[],exam:{passed:false,day:'',fails:0},wheel:{day:'',spins:0},missions:{},xp:0,rounds:0,correct:0,total:0,wins:0,perfect:0,history:[],daily:''};progress.avatar=cleanAvatar(progress.avatar);save();render()}
 document.addEventListener('click',e=>{
   const g=e.target.closest&&e.target.closest('[data-gate]');if(g){navigate('arena');return}
   const b=e.target.closest('button');if(!b)return;
@@ -252,8 +301,11 @@ document.addEventListener('click',e=>{
   sound.unlock();sound.resume(page,Boolean(active?.answered));
   if(b.dataset.help){useHelp(b.dataset.help);return}
   if(b.id==='wheelSpin'){spinWheel();return}
-  if(b.dataset.tier!==undefined){wheelPreview=+b.dataset.tier;keepScrollRender();return}
-  if(b.id==='wheelOk'){document.getElementById('wheelResult')?.setAttribute('hidden','');keepScrollRender();return}
+  if(b.dataset.tier!==undefined){wheelPreview=+b.dataset.tier;refreshWheel();return}
+  if(b.id==='closeWheel'){closeWheel();return}
+  if(b.dataset.world!==undefined){selectWorld(Number(b.dataset.world));return}
+  if(b.dataset.mission){const [w,m]=b.dataset.mission.split(':').map(Number);if(worlds[w]?.missions[m])start('adventure',worlds[w].missions[m][0],{w,m});return}
+  if(b.dataset.flip!==undefined){if(worldCleared(Number(b.dataset.flip))){b.classList.toggle('flipped');b.setAttribute('aria-pressed',String(b.classList.contains('flipped')))}return}
   if(b.dataset.buylife){buyLife(b.dataset.buylife);return}
   if(b.dataset.buy){buyItem(b.dataset.buy);return}
   if(b.dataset.equip){equipItem(b.dataset.equip,true);return}
@@ -267,11 +319,13 @@ document.addEventListener('click',e=>{
   if(b.dataset.start){start(b.dataset.start);return}
   if(b.dataset.answer!==undefined){answer(Number(b.dataset.answer));return}
   if(b.id==='next'){next();return}
-  if(b.id==='replay'){const {mode,category}=active;start(mode,category);return}
+  if(b.id==='replay'){const {mode,category,mission}=active;start(mode,category,mission);return}
   if(b.id==='reset'){askConfirm('Alle Punkte, Münzen, Gegenstände und Erfolge auf diesem Gerät löschen?','Löschen').then(ok=>{if(ok)resetProgress()})}
 });
+(function(){const d=typeof document.getElementById==='function'?document.getElementById('wheelDialog'):null;if(!d||!d.addEventListener)return;d.addEventListener('cancel',e=>{if(wheelBusy)e.preventDefault()});d.addEventListener('close',()=>{if(page==='home')keepScrollRender();else updateHeader()});d.addEventListener('click',e=>{if(e.target===d&&!wheelBusy)closeWheel()})})();
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-gate]')){e.preventDefault();navigate('arena')}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sound.resume(page,Boolean(active?.answered))});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.suspend?.();else sound.resume(page,Boolean(active?.answered))});
+document.addEventListener('input',e=>{if(e.target.id!=='musicVolume')return;const v=Number(e.target.value);sound.setVolume?.(v/100);const l=document.getElementById('volumeValue');if(l)l.textContent=v+'%'});
 document.addEventListener('submit',e=>{if(e.target.id!=='nameForm')return;e.preventDefault();let name=document.getElementById('name').value.trim();if(name){progress.name=name;save();render();const btn=document.querySelector('#nameForm button');btn.textContent='✓ Gespeichert'}})
 /* ---------- Spielfigur (selbst gestaltet) ---------- */
 /* ---------- Mondladen: Mondmünzen und kaufbare Gegenstände ---------- */
@@ -569,96 +623,65 @@ const wheelShort=s=>s.t==='l'?(s.v>=3?'ATEM VOLL':'+1 ATEM'):s.t==='n'?'NIETE':s
 const wheelLabel=s=>s.t==='l'?(s.v>=3?'Atem voll aufgefüllt':'+1 Atem'):s.t==='n'?'Niete':s.t==='c'?`${s.v} Mondmünzen`:s.t==='x'?`${s.v} XP`:'Zufälliger Gegenstand';
 const WAVE_DEFS=`<pattern id="wWave" width="16" height="8" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff3c4" stroke-width=".7"><path d="M0 8a8 8 0 0 1 16 0M2 8a6 6 0 0 1 12 0M4 8a4 4 0 0 1 8 0M6 8a2 2 0 0 1 4 0"/></g></pattern>
 <pattern id="wWaveGold" width="10" height="5" patternUnits="userSpaceOnUse"><g fill="none" stroke="#e8c67d" stroke-width=".55"><path d="M0 5a5 5 0 0 1 10 0M1.6 5a3.4 3.4 0 0 1 6.8 0M3.2 5a1.8 1.8 0 0 1 3.6 0"/></g></pattern>`;
-function wheelPage(){
-  if(!wheelUnlocked()){const n=WHEEL_UNLOCK_ROUNDS-progress.rounds;return `<div class="page-heading"><span class="eyebrow">GLÜCKSRAD</span><h1>Noch verschlossen</h1><p>Das Glücksrad wird freigeschaltet, sobald du ${WHEEL_UNLOCK_ROUNDS} Quizrunden gespielt hast. Noch ${n} ${n===1?'Runde':'Runden'}!</p></div><button class="primary" data-start="mixed">▶ &nbsp; Quiz starten</button>`}
-  if(progress.wheelNew){progress.wheelNew=false;save()}
-  const w=wheelState(),cur=Math.min(w.spins,4),sel=wheelPreview===null?cur:wheelPreview,t=WHEEL[sel],segs=wheelLayout(sel),done=w.spins>=5;
-  const nW=segs.filter(s=>s.t==='n').reduce((a,s)=>a+s.w,0);
-  const groups={};segs.forEach(s=>{const k=s.t+(s.v||'');(groups[k]=groups[k]||{s,w:0,col:s.col}).w+=s.w});
+const WFILL={n:['#252c47','#17253f'],c:['#c69b52','#e2b971','#c99b52','#d8ad62'],x:['#267d77','#3f9892','#286e70'],l:['#3b6fb8'],i:['#7a55b8']};
+const WINK={n:'#f4edf1',c:'#1a2233',x:'#fffdf3',l:'#fffdf3',i:'#fffdf3'};
+function wheelSegs(tier){let a=0,k={n:0,c:0,x:0,l:0,i:0};return WHEEL[tier].segs.map(sg=>{const deg=sg.w*3.6,o={...sg,a0:a,a1:a+deg,mid:a+deg/2,col:WFILL[sg.t][k[sg.t]++%WFILL[sg.t].length]};a+=deg;return o})}
+function wheelPage(message){
+  const w=wheelState(),cur=Math.min(w.spins,4),sel=wheelPreview===null?cur:wheelPreview,t=WHEEL[sel],segs=wheelSegs(sel),done=w.spins>=5;
+  const nW=segs.filter(x=>x.t==='n').reduce((a,x)=>a+x.w,0);
+  const groups={};segs.forEach(x=>{const k=x.t+(x.v||'');(groups[k]=groups[k]||{s:x,w:0,col:x.col}).w+=x.w});
   const g=Object.values(groups).sort((a,b)=>(a.s.t==='n')-(b.s.t==='n')||b.w-a.w);
+  const grad='conic-gradient(from 0deg,'+segs.map(x=>`${x.col} ${x.a0.toFixed(2)}deg ${x.a1.toFixed(2)}deg`).join(',')+')';
   let btn;
-  if(done)btn='<button class="wheel-cta" id="wheelSpin" disabled>☽ Morgen wieder drehen</button>';
-  else if(sel!==cur)btn=`<button class="wheel-cta" data-tier="${cur}">Zurück zu Dreh ${cur+1}</button>`;
-  else if(progress.coins<t.cost)btn=`<button class="wheel-cta" id="wheelSpin" disabled>Noch ${t.cost-progress.coins} 月 zu wenig</button>`;
-  else btn=`<button class="wheel-cta" id="wheelSpin">${t.cost?`Drehen · ${t.cost} 月`:'Kostenlos drehen'}</button>`;
-  const fill={n:'url(#gNavy)',c:'url(#gGold)',x:'url(#gTeal)',l:'url(#gBlue)',i:'url(#gViolet)'};
-  const ink={n:'#f7f3ed',c:'#2a1c08',x:'#f7f3ed',l:'#f7f3ed',i:'#f7f3ed'};
-  const label=s=>s.t==='n'?'NIETE':s.t==='c'?`${s.v} 月`:s.t==='x'?`${s.v} XP`:s.t==='l'?(s.v>=3?'ATEM VOLL':'+1 ATEM'):'★ ITEM';
-  const segSvg=segs.map(s=>{const narrow=s.w<6,flip=s.mid>95&&s.mid<265,fs=narrow?(s.w<4?9:10.5):s.t==='n'?14:15;
-    return `<path d="${wheelArc(100,s.a0,s.a1)}" fill="${fill[s.t]}" stroke="#c99a4f" stroke-width="1.6"/>
-<path d="${wheelArc(100,s.a0,s.a1)}" fill="url(#wWave)" opacity="${s.t==='c'?.16:.12}" clip-path="url(#wOuter)"/>
-<text transform="rotate(${s.mid.toFixed(2)}) translate(0 -64) ${narrow?'rotate(-90)':flip?'rotate(180)':''}" text-anchor="middle" dominant-baseline="middle" font-family="Georgia,serif" font-weight="700" font-size="${fs}" fill="${ink[s.t]}" ${s.t==='c'?'':'style="text-shadow:0 1px 2px #0008"'}>${label(s)}</text>`}).join('');
-  let studs='';for(let i=0;i<12;i++){const a=(i*30+15)*Math.PI/180;studs+=`<circle class="bulb" cx="${(106*Math.sin(a)).toFixed(2)}" cy="${(-106*Math.cos(a)).toFixed(2)}" r="3.6" fill="url(#gStud)"/>`}
-  return `<section class="wheel-scene">
-<div class="wheel-head"><div><h1>Glücksrad</h1><p>${done?'Heute alle 5 Drehs genutzt':`Heute: Dreh ${w.spins+1} von 5`}</p></div>
-<div class="wheel-pills"><span class="wpill"><span class="wpill-ic">☾</span>${progress.coins} 月</span><span class="wpill xp"><svg viewBox="0 0 20 24" width="16" height="19" aria-hidden="true"><path d="M10 1C12 7 18 9 17 16a7 7 0 0 1-14 0C3 11 7 9 7 5c2 2 3 4 3 4S12 5 10 1Z" fill="#5de6c7"/><path d="M10 12c1 3 4 4 3 7a3 3 0 0 1-6 0c0-2 2-3 3-7Z" fill="#d1f6ff"/></svg>${progress.xp} XP</span></div></div>
-<nav class="wtiers" aria-label="Drehstufen">${WHEEL.map((x,i)=>`<button class="wtier ${i===sel?'sel':''} ${i<w.spins?'done':''}" data-tier="${i}" aria-pressed="${i===sel}"><span>Dreh ${i+1}</span><b>${x.cost?x.cost+' 月':'frei'}</b></button>`).join('')}</nav>
-<div class="wtier-label"><span>月</span> Mondmünzen</div>
-<div class="wheel-wrap idle" id="wheelWrap"><svg viewBox="-130 -136 260 266" role="img" aria-label="Glücksrad, Stufe ${sel+1}">
-<defs>${WAVE_DEFS}
-<radialGradient id="gGold" cx=".5" cy=".9" r=".95" fx=".5" fy=".75"><stop offset="0" stop-color="#fff0c2"/><stop offset=".45" stop-color="#e9c477"/><stop offset="1" stop-color="#b7883f"/></radialGradient>
-<radialGradient id="gTeal" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#2fb9a0"/><stop offset=".6" stop-color="#14806f"/><stop offset="1" stop-color="#0b4e46"/></radialGradient>
-<radialGradient id="gNavy" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#2a3460"/><stop offset="1" stop-color="#121a36"/></radialGradient>
-<radialGradient id="gBlue" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#4f8fd8"/><stop offset="1" stop-color="#1f4a86"/></radialGradient>
-<radialGradient id="gViolet" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#a582e6"/><stop offset="1" stop-color="#5a3c99"/></radialGradient>
-<linearGradient id="gRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".35" stop-color="#d9ab5c"/><stop offset=".6" stop-color="#8a6327"/><stop offset="1" stop-color="#f3d38c"/></linearGradient>
-<radialGradient id="gStud" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fffbe6"/><stop offset=".5" stop-color="#e2b866"/><stop offset="1" stop-color="#7a5520"/></radialGradient>
-<radialGradient id="gHub" cx=".5" cy=".5" r=".5"><stop offset=".72" stop-color="#0b1120"/><stop offset="1" stop-color="#1c2a4a"/></radialGradient>
-<clipPath id="wOuter"><path d="M0-100A100 100 0 1 1 0 100A100 100 0 1 1 0-100ZM0-74A74 74 0 1 0 0 74A74 74 0 1 0 0-74Z" clip-rule="evenodd"/></clipPath>
-<clipPath id="wHubClip"><circle r="26"/></clipPath>
-<filter id="wShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".65"/></filter>
-<filter id="wGlow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#5de6c7" flood-opacity=".8"/></filter></defs>
-<g filter="url(#wShadow)"><circle r="122" fill="url(#gRim)"/><circle r="117" fill="#120d06"/><circle r="117" fill="url(#wWaveGold)" opacity=".55"/><circle r="111" fill="none" stroke="url(#gRim)" stroke-width="3"/><circle r="122" fill="none" stroke="#5a3d14" stroke-width="1"/></g>
-<g id="wheelDisc" transform="rotate(${wheelRot.toFixed(2)})">${segSvg}<circle r="100" fill="none" stroke="#e8c67d" stroke-width="2"/></g>
-<g class="bulbs">${studs}</g>
-<circle r="34" fill="url(#gRim)"/><circle r="30" fill="url(#gHub)" filter="url(#wGlow)"/>
-<image href="assets/icons/icon-192.png" x="-26" y="-26" width="52" height="52" clip-path="url(#wHubClip)" preserveAspectRatio="xMidYMid slice"/>
-<circle r="26" fill="none" stroke="#e8c67d" stroke-width="1.5"/>
-<g class="pointer"><path d="M0 -96 L-13 -126 L-5 -122 L0 -134 L5 -122 L13 -126 Z" fill="url(#gRim)" stroke="#5a3d14" stroke-width="1"/><g transform="translate(0 -120)">${[0,1,2,3,4].map(k=>`<circle cx="${(Math.cos(k*1.2566-1.57)*3).toFixed(2)}" cy="${(Math.sin(k*1.2566-1.57)*3).toFixed(2)}" r="2.4" fill="#fff3c4"/>`).join('')}<circle r="1.6" fill="#b7883f"/></g></g>
-<g transform="translate(0 117)">${[0,1,2,3,4].map(k=>`<circle cx="${(Math.cos(k*1.2566-1.57)*4).toFixed(2)}" cy="${(Math.sin(k*1.2566-1.57)*4).toFixed(2)}" r="3.2" fill="url(#gRim)"/>`).join('')}<circle r="2" fill="#7a5520"/></g>
-</svg></div>
+  if(done)btn='<button class="primary full" id="wheelSpin" disabled>Morgen wieder verfügbar</button>';
+  if(message&&!done&&sel!==cur)btn=`<button class="primary full" data-tier="${cur}">Weiter zu Dreh ${cur+1} ›</button>`;
+  else if(sel!==cur)btn=`<button class="primary full" data-tier="${cur}">${sel<cur?'Weiter zu':'Zurück zu'} Dreh ${cur+1} ›</button>`;
+  else if(progress.coins<t.cost)btn=`<button class="primary full" id="wheelSpin" disabled>Noch ${t.cost-progress.coins} Mondmünzen zu wenig</button>`;
+  else btn=`<button class="primary full" id="wheelSpin">${t.cost?t.cost+' Mondmünzen · Drehen':'Kostenlos drehen'}</button>`;
+  const msg=message||(done?'Alle fünf Drehungen für heute sind genutzt.':sel!==cur?`Vorschau: So sieht Dreh ${sel+1} aus.`:w.spins===0?'Dein erster Dreh des Tages ist kostenlos.':`Dreh ${w.spins+1} von 5 – je teurer, desto größer die Gewinne.`);
+  return `<div class="wheel-head"><div><h2>Mondrad</h2><p>Heute ${w.spins} von 5 Drehungen</p></div><button class="wheel-close" id="closeWheel" aria-label="Mondrad schließen">×</button></div>
+<div class="wheel-balances"><span>月 <b id="wheelCoins">${progress.coins}</b> <small>Mondmünzen</small></span><span class="wheel-xp">✧ <b id="wheelXp">${progress.xp}</b> XP</span><span class="wheel-life">${livesHtml()}</span></div>
+<div class="wheel-costs">${WHEEL.map((x,i)=>`<button class="${i<w.spins?'used':''} ${i===cur&&!done?'current':''} ${i===sel?'sel':''}" data-tier="${i}" aria-pressed="${i===sel}"><small>Dreh ${i+1}</small><b>${i<w.spins?'✓':x.cost?x.cost+' ☽':'Frei'}</b></button>`).join('')}</div>
+<div class="wheel-stage"><div class="wheel-pointer"></div><div class="wheel-rim"><div id="wheelDisk" class="wheel-disk" style="background:${grad};transform:rotate(${wheelRot.toFixed(2)}deg)">${segs.map(x=>`<span class="wheel-segment ${x.w<7?'narrow':''}" style="--angle:${x.mid.toFixed(2)}deg;--segment-ink:${WINK[x.t]}"><b>${wheelShort(x)}</b></span>`).join('')}<span class="wheel-center"><img src="assets/icon.jpg" alt=""></span></div></div></div>
+<p class="wheel-message" id="wheelMessage" aria-live="polite">${msg}</p>
 ${btn}
-</section>
-<article class="card odds wodds wheel-page-odds"><h3>Stufe ${sel+1} · ${t.cost?t.cost+' Mondmünzen':'kostenlos'}</h3><p class="empty">Niete: ${nW} % · Gewinn: ${100-nW} %</p>
-<div class="odds-bar">${segs.map(s=>`<i style="width:${s.w}%;background:${s.col}"></i>`).join('')}</div>
-<div class="odds-list">${g.map(x=>`<div class="odds-item"><i style="background:${x.col}"></i><span>${wheelLabel(x.s)}</span><b>${x.w} %</b></div>`).join('')}</div></article>
-<div class="overlay-res" id="wheelResult" hidden><div class="wres" id="wres" role="dialog" aria-modal="true" aria-labelledby="wresTitle"><div class="big" id="wresIcon"></div><h3 id="wresTitle"></h3><p id="wresText"></p><button class="primary" id="wheelOk">Weiter</button></div></div>`;
+<details class="wheel-odds"><summary>Gewinnchancen bei Dreh ${sel+1} · Niete ${nW} %</summary><div class="odds-bar">${segs.map(x=>`<i style="width:${x.w}%;background:${x.col}"></i>`).join('')}</div><div class="odds-list">${g.map(x=>`<div class="odds-item"><i style="background:${x.col}"></i><span>${wheelLabel(x.s)}</span><b>${x.w} %</b></div>`).join('')}</div></details>
+<p class="wheel-note">Nur Spielmünzen, kein Echtgeld. Je teurer der Dreh, desto größer die Gewinne – die Nieten-Felder bleiben etwas größer.</p>`;
 }
+function wheelDialog(){return typeof document.getElementById==='function'?document.getElementById('wheelDialog'):null}
+function openWheel(){
+  if(!wheelUnlocked()){toast(`Das Mondrad öffnet sich nach ${WHEEL_UNLOCK_ROUNDS} Quizrunden. Noch ${WHEEL_UNLOCK_ROUNDS-progress.rounds}!`);return}
+  if(wheelBusy)return;
+  if(progress.wheelNew){progress.wheelNew=false;save()}
+  const d=wheelDialog();if(!d)return;
+  wheelPreview=null;d.innerHTML=wheelPage();if(!d.open){if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','')}
+}
+function refreshWheel(message){const d=wheelDialog();if(d&&d.open)d.innerHTML=wheelPage(message)}
+function closeWheel(){if(wheelBusy)return;const d=wheelDialog();if(d&&d.open){if(typeof d.close==='function')d.close();else d.removeAttribute('open')}wheelPreview=null;if(page==='home')keepScrollRender();else updateHeader()}
 function spinWheel(){
   const w=wheelState();if(wheelBusy||w.spins>=5)return;
   const tier=w.spins,t=WHEEL[tier];if(progress.coins<t.cost)return;
-  wheelBusy=true;progress.coins-=t.cost;w.spins++;save();
-  const btn=document.getElementById('wheelSpin');if(btn){btn.disabled=true;btn.textContent='Das Rad dreht sich …'}
-  document.querySelectorAll('.wtier').forEach(b=>b.disabled=true);
-  const segs=wheelLayout(tier);let r=Math.random()*100,win=segs[segs.length-1];for(const s of segs){if((r-=s.w)<0){win=s;break}}
-  const off=win.a0+(win.a1-win.a0)*(.18+Math.random()*.64),start=wheelRot,base=((start%360)+360)%360,delta=(360-off-base+720)%360,end=start+(5+Math.floor(Math.random()*2))*360+delta;
-  const disc=document.getElementById('wheelDisc'),wrap=document.getElementById('wheelWrap');if(wrap)wrap.className='wheel-wrap spinning';
-  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const dur=reduce?0:4800,t0=performance.now();let last=-1;
-  const frame=now=>{const p=dur?Math.min(1,(now-t0)/dur):1,rot=start+(end-start)*(1-Math.pow(1-p,4));wheelRot=rot;if(disc)disc.setAttribute('transform',`rotate(${rot.toFixed(2)})`);
-    const at=((360-(rot%360))%360+360)%360;let idx=0;segs.forEach((s,i)=>{if(at>=s.a0)idx=i});if(idx!==last){if(last!==-1)sound.effect('click');last=idx}
-    if(p<1)requestAnimationFrame(frame);else wheelDone(win,tier)};
-  requestAnimationFrame(frame);
+  const segs=wheelSegs(tier);let r=Math.random()*100,win=segs[segs.length-1];for(const x of segs){if((r-=x.w)<0){win=x;break}}
+  wheelBusy=true;progress.coins-=t.cost;w.spins++;
+  const res=applyWheelWin(win,tier);save();
+  const disk=document.getElementById('wheelDisk'),btn=document.getElementById('wheelSpin'),close=document.getElementById('closeWheel');
+  if(btn){btn.disabled=true;btn.textContent='Das Mondrad dreht sich …'}if(close)close.disabled=true;
+  document.querySelectorAll('.wheel-costs button').forEach(b=>b.disabled=true);
+  const m=document.getElementById('wheelMessage');if(m)m.textContent='';const wc=document.getElementById('wheelCoins');if(wc)wc.textContent=progress.coins-(res.coins||0);
+  const off=win.a0+(win.a1-win.a0)*(.2+Math.random()*.6),base=((wheelRot%360)+360)%360,delta=((360-off)-base+720)%360;
+  wheelRot+=360*4+delta;const reduce=reduceMotion();
+  if(disk){disk.style.transition=reduce?'none':'transform 4.2s cubic-bezier(.15,.55,.13,1)';disk.style.transform=`rotate(${wheelRot.toFixed(2)}deg)`}
+  setTimeout(()=>{wheelBusy=false;wheelPreview=tier;if(win.t==='n')sound.effect('wrong');else{sound.effect('finish');confetti(win.t==='i'?80:40)}refreshWheel(`<b>${res.title}</b><br>${res.text}`);updateHeader()},reduce?60:4300);
 }
-function wheelDone(s,tier){
-  wheelBusy=false;wheelPreview=null;
-  const wrap=document.getElementById('wheelWrap');if(wrap)wrap.className='wheel-wrap idle';
-  let icon,title,text;
-  if(s.t==='n'){icon='☁';title='Niete';text='Leider nichts gewonnen. Vielleicht beim nächsten Dreh!';sound.effect('wrong')}
-  else if(s.t==='c'){progress.coins+=s.v;icon='月';title=`+${s.v} Mondmünzen`;text='Die Münzen liegen schon in deinem Beutel.'}
-  else if(s.t==='x'){const rb=rankIndex();progress.xp+=s.v;icon='✧';title=`+${s.v} XP`;text='Deine Figur kommt auf der Weltkarte ein Stück weiter.';if(rankIndex()>rb){gainLives(LIFE_MAX);text+=' Rangaufstieg – dein Atem ist wieder voll!'}}
-  else if(s.t==='l'){const g=gainLives(s.v);if(g>0){icon='息';title=s.v>=3?'Atem voll!':'+1 Atem';text=s.v>=3?'Dein Atem ist vollständig aufgefüllt.':'Du kannst wieder kräftig durchatmen.'}else{const v=10+tier*5;progress.coins+=v;icon='月';title=`+${v} Mondmünzen`;text='Dein Atem war schon voll – dafür gibt es Münzen.'}}
-  else{const pool=SHOP.filter(it=>!owns(it.id)&&it.price<=WHEEL_ITEM_CAP[tier]);
-    if(pool.length){const it=pool[Math.floor(Math.random()*pool.length)];progress.owned.push(it.id);icon='★';title='Gegenstand gewonnen!';text=`„${it.name}“ gehört jetzt dir. Du kannst ihn im Profil anlegen.`}
-    else{const v=WHEEL[tier].cost*3;progress.coins+=v;icon='月';title=`+${v} Mondmünzen`;text='Du hast schon alle Gegenstände dieser Stufe – dafür gibt es Münzen.'}}
-  if(s.t!=='n'){sound.effect('finish');confetti(s.t==='i'?80:40)}
-  save();
-  const o=document.getElementById('wheelResult');if(!o)return;
-  document.getElementById('wres').className='wres'+(s.t==='n'?' lose':'');
-  document.getElementById('wresIcon').textContent=icon;document.getElementById('wresTitle').textContent=title;document.getElementById('wresText').textContent=text;
-  o.removeAttribute('hidden');document.getElementById('wheelOk').focus();
+function applyWheelWin(x,tier){
+  if(x.t==='n')return{title:'Niete',text:'Diesmal kein Gewinn. Vielleicht beim nächsten Dreh!'};
+  if(x.t==='c'){progress.coins+=x.v;return{title:`+${x.v} Mondmünzen`,text:'Die Münzen liegen schon in deinem Beutel.',coins:x.v}}
+  if(x.t==='x'){const rb=rankIndex();progress.xp+=x.v;let text='Du kommst deinem nächsten Rang ein Stück näher.';if(rankIndex()>rb){gainLives(LIFE_MAX);text+=' Rangaufstieg – dein Atem ist wieder voll!'}return{title:`+${x.v} XP`,text}}
+  if(x.t==='l'){const g=gainLives(x.v);if(g>0)return{title:x.v>=3?'Atem voll!':'+1 Atem',text:x.v>=3?'Dein Atem ist vollständig aufgefüllt.':'Du kannst wieder kräftig durchatmen.'};const v=10+tier*5;progress.coins+=v;return{title:`+${v} Mondmünzen`,text:'Dein Atem war schon voll – dafür gibt es Münzen.',coins:v}}
+  const pool=SHOP.filter(it=>!owns(it.id)&&it.price<=WHEEL_ITEM_CAP[tier]);
+  if(pool.length){const it=pool[Math.floor(Math.random()*pool.length)];progress.owned.push(it.id);return{title:'Gegenstand gewonnen!',text:`„${it.name}“ gehört jetzt dir. Du kannst ihn im Profil anlegen.`}}
+  const v=WHEEL[tier].cost*3;progress.coins+=v;return{title:`+${v} Mondmünzen`,text:'Du hast schon alle Gegenstände dieser Stufe – dafür gibt es Münzen.',coins:v};
 }
-
 function homeExtras(){
   const open=arenaOpen(),reqs=trainingReqs(),n=reqs.filter(r=>r.cur>=r.goal).length;
   return `<article class="card arena-teaser ${open?'open':''}"><h3>${open?'闘':'封'} &nbsp; Online-Arena</h3><p>${open?'Die Arena ist geöffnet!':`Versiegelt · Ausbildung ${n} von ${reqs.length}${n===reqs.length?' · Prüfung wartet':''}`}</p><button class="secondary" data-nav="arena">${open?'Zur Arena':'Zum Tor'}</button></article>`;
@@ -667,7 +690,7 @@ function mapGate(P){const p=P[1],open=arenaOpen(),x=300,y=p.y-6;
   return `<g data-gate class="map-gate" role="link" tabindex="0" aria-label="${open?'Online-Arena, geöffnet':'Online-Arena, versiegelt'}" transform="translate(${x-26} ${y-40})"><ellipse cx="26" cy="46" rx="30" ry="7" fill="#000" fill-opacity=".45"/>${open?'<ellipse cx="26" cy="26" rx="30" ry="26" fill="#5de6c7" fill-opacity=".18"/>':''}<rect x="4" y="8" width="5" height="38" fill="#9b3a4c"/><rect x="43" y="8" width="5" height="38" fill="#9b3a4c"/><path d="M-2 4 Q26 -2 54 4 L52 9 Q26 4 0 9Z" fill="#7a2f3f" stroke="#e8c67d" stroke-width=".8"/><rect x="2" y="12" width="48" height="4" fill="#7a2f3f"/>${open?'<rect x="10" y="17" width="32" height="29" fill="#bff6ff" fill-opacity=".55"/>':'<rect x="10" y="17" width="32" height="29" fill="#2a3156" stroke="#e8c67d" stroke-width=".8"/><circle cx="26" cy="31" r="7" fill="#b8434f" stroke="#ffe3a2"/><text x="26" y="34.5" text-anchor="middle" font-size="8.5" font-family="Georgia,serif" fill="#ffe3a2">封</text>'}<text x="26" y="60" text-anchor="middle" class="map-label" font-size="10.5" font-weight="700" fill="${open?'#a6f4d6':'#e9859b'}">${open?'Arena offen':'Arena'}</text></g>`}
 /* ---------- Atem (Leben): 3 Stück, 1 kommt alle 10 Minuten zurück ---------- */
 const LIFE_MAX=3,LIFE_MS=10*60*1000,LIFE_PRICE={one:40,full:100};
-const LIFE_MODES=['category','mixed','daily','duel'];
+const LIFE_MODES=['category','mixed','daily','duel','adventure'];
 if(typeof progress.lives!=='number'||!isFinite(progress.lives))progress.lives=LIFE_MAX;
 if(typeof progress.livesTs!=='number')progress.livesTs=Date.now();
 function syncLives(){
@@ -715,19 +738,7 @@ const WHEEL_UNLOCK_ROUNDS=2;
 function wheelUnlocked(){return progress.rounds>=WHEEL_UNLOCK_ROUNDS}
 function heroWheel(){
   if(!wheelUnlocked())return '';
-  const w=wheelState(),free=w.spins===0,left=5-w.spins,cols=['url(#mwGold)','url(#mwTeal)','url(#mwNavy)','url(#mwGold)','url(#mwTeal)','url(#mwNavy)','url(#mwGold)','url(#mwNavy)'];
-  const seg=(i)=>{const a0=i*45,a1=a0+45,p=a=>{const t=(a-90)*Math.PI/180;return [(40*Math.cos(t)).toFixed(2),(40*Math.sin(t)).toFixed(2)]},[x0,y0]=p(a0),[x1,y1]=p(a1);return `<path d="M0 0L${x0} ${y0}A40 40 0 0 1 ${x1} ${y1}Z" fill="${cols[i]}" stroke="#c99a4f" stroke-width="1"/>`};
-  let studs='';for(let i=0;i<8;i++){const a=(i*45+22.5)*Math.PI/180;studs+=`<circle cx="${(43.5*Math.sin(a)).toFixed(2)}" cy="${(-43.5*Math.cos(a)).toFixed(2)}" r="1.8" fill="#fff3c4"/>`}
-  return `<button class="hero-wheel ${free?'free':''} ${progress.wheelNew?'new':''}" data-nav="wheel" aria-label="Glücksrad${free?', kostenloser Dreh verfügbar':left>0?`, noch ${left} Drehs heute`:''}">
-<svg viewBox="-52 -58 104 110" aria-hidden="true"><defs>
-<radialGradient id="mwGold" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#fff0c2"/><stop offset="1" stop-color="#b7883f"/></radialGradient>
-<radialGradient id="mwTeal" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#2fb9a0"/><stop offset="1" stop-color="#0b4e46"/></radialGradient>
-<radialGradient id="mwNavy" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#2a3460"/><stop offset="1" stop-color="#121a36"/></radialGradient>
-<linearGradient id="mwRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".4" stop-color="#d9ab5c"/><stop offset=".7" stop-color="#8a6327"/><stop offset="1" stop-color="#f3d38c"/></linearGradient></defs>
-<circle r="48" fill="url(#mwRim)"/><circle r="45" fill="#120d06"/>
-<g class="hw-disc">${[0,1,2,3,4,5,6,7].map(seg).join('')}</g>${studs}
-<circle r="12" fill="url(#mwRim)"/><circle r="9.5" fill="#0b1120"/><text y="4.5" text-anchor="middle" font-size="12" font-family="Georgia,serif" fill="#ffe3a2">月</text>
-<path d="M0 -40L-7 -54L0 -51L7 -54Z" fill="url(#mwRim)" stroke="#5a3d14" stroke-width=".8"/></svg>
-${progress.wheelNew?'<span class="hw-badge new">Neu!</span>':free?'<span class="hw-badge">Gratis</span>':left>0?`<span class="hw-badge count">${left}</span>`:''}<small>Glücksrad</small></button>`;
+  const w=wheelState(),free=w.spins===0,left=5-w.spins;
+  return `<button class="wheel-launch ${free?'free-wheel':''} ${progress.wheelNew?'is-new':''}" id="openWheel" data-nav="wheel" aria-label="Mondrad öffnen${free?', heute einmal kostenlos':left>0?`, noch ${left} Drehungen heute`:''}"><span class="wheel-launch-ring"><img src="assets/icon.jpg" alt=""></span><span class="wheel-launch-label">Mondrad</span>${progress.wheelNew?'<span class="free-dot new">Neu!</span>':free?'<span class="free-dot">Frei</span>':left>0?`<span class="free-dot count">${left}</span>`:''}</button>`;
 }
 render();

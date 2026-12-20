@@ -13,19 +13,23 @@
 <meta name="apple-mobile-web-app-title" content="Quiz no Yaiba">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="adventure.css">
+<link rel="stylesheet" href="v3-bridge.css">
 </head>
 <body>
 <div id="app">
 <aside class="sidebar">
-  <button class="brand" data-nav="home" aria-label="Startseite"><span class="brand-mark">月</span><span><b>QUIZ NO YAIBA</b><small>DÄMONENJÄGER-QUIZ</small></span></button>
+  <button class="brand" data-nav="home" aria-label="Startseite"><span class="brand-mark"><img src="assets/icon.jpg" alt=""></span><span><b>QUIZ NO YAIBA</b><small>DÄMONENJÄGER-QUIZ</small></span></button>
   <div class="nav-caption">DEINE MISSIONEN</div>
   <nav class="nav-list" aria-label="Hauptnavigation">
    <button data-nav="home" class="nav active"><span class="nav-icon">⌂</span> Übersicht</button>
+   <button data-nav="adventure" class="nav"><span class="nav-icon">☷</span> Mondpfad</button>
    <button data-nav="map" class="nav"><span class="nav-icon">道</span> Weltkarte</button>
+   <button data-nav="cards" class="nav"><span class="nav-icon">▣</span> Mondkarten</button>
    <button data-nav="categories" class="nav"><span class="nav-icon">▦</span> Quiz-Kategorien</button>
    <button data-nav="duel" class="nav"><span class="nav-icon">⚔</span> Quiz-Duell</button>
    <button data-nav="shop" class="nav"><span class="nav-icon">店</span> Mondladen</button>
-   <button data-nav="wheel" class="nav"><span class="nav-icon">☸</span> Glücksrad</button>
+   <button data-nav="wheel" class="nav"><span class="nav-icon">☸</span> Mondrad</button>
    <button data-nav="arena" class="nav"><span class="nav-icon">闘</span> Online-Arena</button>
    <button data-nav="achievements" class="nav"><span class="nav-icon">✦</span> Erfolge</button>
    <button data-nav="profile" class="nav"><span class="nav-icon">◉</span> Mein Profil</button>
@@ -33,20 +37,21 @@
   <div class="side-bottom"><div class="side-moon">☽</div><div>Jede Antwort macht dich stärker.</div><small>Inoffizielles Fanquiz</small></div>
 </aside>
 <main class="main">
- <header class="topbar"><button class="mobile-brand brand" data-nav="home"><span class="brand-mark">月</span><span><b>QUIZ NO YAIBA</b><small>DÄMONENJÄGER-QUIZ</small></span></button><div class="top-greeting"><span class="eyebrow">DAS DÄMONENJÄGERKORPS</span><strong id="headerName">Willkommen, Spieler!</strong></div><div class="top-stats"><button class="sound-toggle" id="soundToggle" aria-label="Musik und Töne einschalten" aria-pressed="false" title="Musik und Töne einschalten"><span aria-hidden="true">♪</span><span class="sound-label">Ton starten</span></button><button class="stat-pill life-pill" id="lifePill" data-nav="shop" aria-label="Atem"></button><button class="stat-pill coin-pill" data-nav="shop" title="Mondmünzen – zum Mondladen" aria-label="Mondmünzen, zum Mondladen"><span class="coin" aria-hidden="true">月</span> <b id="headerCoins">0</b></button><span class="stat-pill xp-pill" title="Erfahrungspunkte"><span class="stat-icon">✧</span> <b id="headerXp">0</b> <span>XP</span></span><button class="avatar" data-nav="profile" aria-label="Mein Profil">月</button></div></header>
+ <header class="topbar"><button class="mobile-brand brand" data-nav="home"><span class="brand-mark"><img src="assets/icon.jpg" alt=""></span><span><b>QUIZ NO YAIBA</b><small>DÄMONENJÄGER-QUIZ</small></span></button><div class="top-greeting"><span class="eyebrow">DAS DÄMONENJÄGERKORPS</span><strong id="headerName">Willkommen, Spieler!</strong></div><div class="top-stats"><button class="sound-toggle" id="soundToggle" aria-label="Musik und Töne einschalten" aria-pressed="false" title="Musik und Töne einschalten"><span aria-hidden="true">♪</span><span class="sound-label">Ton starten</span></button><button class="stat-pill life-pill" id="lifePill" data-nav="shop" aria-label="Atem"></button><button class="stat-pill coin-pill" data-nav="shop" title="Mondmünzen – zum Mondladen" aria-label="Mondmünzen, zum Mondladen"><span class="coin" aria-hidden="true">月</span> <b id="headerCoins">0</b></button><span class="stat-pill xp-pill" title="Erfahrungspunkte"><span class="stat-icon">✧</span> <b id="headerXp">0</b> <span>XP</span></span><button class="avatar" data-nav="profile" aria-label="Mein Profil">月</button></div></header>
  <div id="view" aria-live="polite"></div>
  <footer>Version 1.1.0 · Inoffizielles, nicht kommerzielles Fanquiz · Keine Verbindung zu den Rechteinhabern von Demon Slayer. <a href="https://demonslayer-anime.com/hta/character/" target="_blank" rel="noopener">Fragenquellen: Charaktere</a> · <a href="https://demonslayer-anime.com/mugentrain/character/" target="_blank" rel="noopener">Mugen Train</a></footer>
 </main>
 <nav class="mobile-nav" aria-label="Mobile Navigation">
 <button data-nav="home" class="active"><span>⌂</span>Start</button>
+<button data-nav="adventure"><span>☷</span>Mondpfad</button>
 <button data-nav="map"><span>道</span>Karte</button>
 <button data-nav="categories"><span>▦</span>Quiz</button>
 <button data-nav="duel"><span>⚔</span>Duell</button>
 <button data-nav="shop"><span>店</span>Laden</button>
-<button data-nav="achievements"><span>✦</span>Erfolge</button>
 <button data-nav="profile"><span>◉</span>Profil</button>
 </nav>
 </div>
+<dialog id="wheelDialog" class="wheel-dialog" aria-label="Mondrad"></dialog>
 <script src="sound.js"></script>
 <script src="questions.js"></script>
 <script src="app.js"></script>

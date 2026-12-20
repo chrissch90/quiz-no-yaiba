@@ -1,0 +1,66 @@
+/* =====================================================================
+   V3-Brücke: passt unsere eigenen Bausteine (Duell-Leiste, Atem, Hilfen,
+   Laden, Weltkarte, Figur, Arena, Mondrad-Stufen) an das V3-Mondlicht-Design an.
+   Reihenfolge: style.css → adventure.css (V3) → diese Datei.
+   ===================================================================== */
+
+/* Kopfzeile: Atem-Anzeige passend zu den V3-Pillen */
+.stat-pill.life-pill{border-color:#74ac9c90;background:#153b3a;color:#a6e8d4}
+.brand-mark img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+
+/* Fragebildschirm: unsere Duell-Leiste über der V3-Karte */
+.adventure-quiz .vs-bar{background:linear-gradient(142deg,#1b344bf2,#0f1b30f5);border:1px solid #42516a;border-radius:17px;box-shadow:0 8px 22px #0006;margin:0 0 14px}
+.adventure-quiz .vs-mid strong{color:var(--gold);font-family:Georgia,serif}
+.adventure-quiz .vs-info b{color:var(--text)}
+.adventure-quiz .quiz-header{margin-bottom:10px}
+.adventure-quiz .battle-context{margin-bottom:12px}
+.q-face .question-label{color:var(--accent,#f4d18e)}
+.q-face.hit{border-color:#8ce5b5;box-shadow:0 0 0 2px #8ce5b555,0 9px 24px #0007,0 0 30px #7edbd033}
+.q-face.miss{border-color:#de929b;box-shadow:0 0 0 2px #de929b55,0 9px 24px #0007}
+.adventure-quiz .answer{position:relative}
+.adventure-quiz .answer.gone{opacity:.2;pointer-events:none;filter:grayscale(1)}
+.adventure-quiz .rival-mark{position:absolute;right:8px;top:6px}
+.adventure-quiz .helps{margin-top:14px}
+.adventure-quiz .feedback{margin-top:12px}
+.adventure-quiz .quiz-actions{margin-top:12px}
+
+/* Ergebnis: Mondsiegel statt Symbol, Belohnungsliste */
+.victory-result .reward-list li{border-color:#42516a}
+.victory-result .card-reward{margin:14px 0}
+
+/* Mondrad-Symbol in der Hauptkachel */
+.wheel-launch .free-dot{position:absolute;top:-7px;right:-7px}
+.wheel-launch .free-dot.count{background:#1c4b47;color:#bff3e6;border-color:#7edbd0}
+.wheel-launch .free-dot.new{background:linear-gradient(180deg,#ffdfa4,#c39250);color:#2a1c08;border-color:#fff1cc}
+.wheel-launch.is-new{animation:wheel-pop .85s var(--ease) both}
+.wheel-launch{position:absolute}
+
+/* Mondrad-Dialog: Stufen sind antippbar, Atem-Anzeige, schmale Felder */
+.wheel-costs button{display:grid;gap:3px;text-align:center;padding:9px 2px;border-radius:10px;background:#101a2c;border:1px solid #53617b;font-size:13px;color:inherit;font-family:inherit}
+.wheel-costs button.current{border:1px solid #f3d48f;box-shadow:0 0 0 2px #5cc9b95c;background:#343343}
+.wheel-costs button.used{opacity:.55}
+.wheel-costs button.sel:not(.current){border-color:#c8a9ff;box-shadow:0 0 0 2px #c8a9ff44}
+.wheel-costs button:disabled{cursor:default}
+.wheel-balances .wheel-life{display:flex;align-items:center;gap:2px;border-color:#74ac9c90;background:#153b3a}
+.wheel-balances .wheel-life .life{font-size:12px}
+.wheel-segment b{top:6%;writing-mode:vertical-rl;text-orientation:mixed;transform:rotate(180deg);font-size:clamp(10px,3.1vw,15px);letter-spacing:.3px}
+.wheel-segment.narrow b{font-size:clamp(8px,2.4vw,11px)}
+.wheel-message b{font-family:Georgia,serif;font-size:20px;color:var(--gold)}
+.wheel-odds{margin-top:12px;border:1px solid #42516a;border-radius:12px;padding:8px 12px;background:#0f1b30}
+.wheel-odds summary{cursor:pointer;color:#c7d0de;font-size:13px}
+.wheel-odds .odds-bar{display:flex;height:9px;border-radius:6px;overflow:hidden;margin:10px 0 8px}
+.wheel-odds .odds-list{display:grid;gap:4px;font-size:13px}
+.wheel-odds .odds-item{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}
+.wheel-odds .odds-item i{width:12px;height:12px;border-radius:3px}
+
+/* Karten und Flächen unserer übrigen Seiten im V3-Ton */
+.char-card,.shop-item,.arena-card,.req-list li,.history-list li{border-color:#42516a}
+.page-heading .eyebrow{color:#f4d18e}
+.home-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stack>.arena-teaser{grid-column:1/-1}
+@media(max-width:420px){.home-shortcuts .shortcut small{font-size:11px}}
+
+/* Mobile Leiste mit 7 Einträgen */
+@media(max-width:800px){.mobile-nav{grid-template-columns:repeat(7,1fr)}.mobile-nav button{font-size:10px;padding:7px 0}.mobile-nav button span{font-size:20px}}
+
+@media(prefers-reduced-motion:reduce){.wheel-launch.is-new{animation:none}}
