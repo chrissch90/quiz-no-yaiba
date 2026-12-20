@@ -156,10 +156,10 @@ const fb=answered?(active.wasSkip?'⤼ Übersprungen – zählt als richtig.':va
 const rev=active.revealing&&!answered;
 return `<section class="quiz-shell qd adventure-quiz">${wr?`<div class="battle-context art art-${wr.art}"><div><small>${wr.name}</small><b>${missionTitle(mission.w,mission.m)}</b></div><span>${wr.symbol}</span></div>`:''}<div class="quiz-header"><button class="ghost" data-nav="${duel?'duel':exam?'arena':wr?'adventure':'home'}">✕ &nbsp; <span>Verlassen</span></button><span class="timer ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="timer" role="timer" aria-live="off"><span class="timer-clock" aria-hidden="true">◷</span> <b id="timerSeconds">${active.seconds} s</b></span></div>
 <div class="vs-bar"><div class="vs-side"><span class="player-icon av-icon">${avatarSVG(progress.avatar,{view:'33 16 54 54',w:40,h:40})}</span><div class="vs-info"><b>${esc(progress.name)}</b>${dots(active.results)}</div></div><div class="vs-mid"><small>Frage ${active.index+1} / ${active.questions.length}</small><strong>${duel?active.score+' : '+active.rival:active.score+' ✓'}</strong></div><div class="vs-side right"><div class="vs-info"><b>${esc(roundName)}</b>${duel?dots(active.rivalResults,true):exam?'<small>4 von 5 zum Bestehen</small>':wr?`<small>${missionNeed(mission.w,mission.m)} von ${active.questions.length} zum Bestehen</small>`:'<small>5 Fragen · 15 s</small>'}</div><span class="player-icon">${roundIcon}</span></div></div>
-<article id="quizPanel" class="quiz-panel ${rev?'revealing':''} ${answered?'answered':''}"><div class="question-perspective"><div class="question-rotator"><div class="question-face q-face ${fx}" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}"><div class="question-label">${c.icon} &nbsp;${c.name}</div><h1 class="question">${esc(q.q)}</h1></div><div class="question-back"><img src="assets/icon.jpg" alt=""><span>Quiz no Yaiba</span></div></div></div>
+<article id="quizPanel" class="quiz-panel ${rev?'revealing':''} ${answered?'answered':''}"><div class="question-perspective"><div class="question-rotator"><div class="question-face q-face ${fx}" style="--accent:${c.accent};--accent-border:${c.border};--glow:${c.glow}"><div class="question-label">${c.icon} &nbsp;${c.name}</div><h1 class="question">${esc(q.q)}</h1>${answered?`<div class="q-feedback-in ${valid?'ok':'bad'}" aria-live="polite"><b>${fb}</b> ${esc(q.info)}</div>`:''}</div><div class="question-back"><img src="assets/icon.jpg" alt=""><span>Quiz no Yaiba</span></div></div></div>
 <div class="countdown-wrap"><div class="countdown-label"><span>${rev?'Bereit machen':answered?'Runde läuft':'Verbleibende Zeit'}</span><span>✧ ${active.score} richtig</span></div><div class="countdown-track ${active.seconds<=5?'urgent':''} ${answered?'stopped':''}" id="countdownTrack" aria-hidden="true"><i id="countdownFill" style="width:${active.seconds/QUESTION_SECONDS*100}%"></i></div></div>
 <div class="answers">${q.choices.map((choice,i)=>{const gone=!answered&&active.hidden.includes(choice);return `<button class="answer ${answered?(choice===q.correct?'correct':choice===active.chosen&&!active.wasSkip?'wrong':''):''} ${gone?'gone':''}" data-answer="${i}" ${answered||gone||rev?'disabled':''} ${gone?'aria-hidden="true"':''}><span>${esc(choice)}</span>${duel&&answered&&choice===active.rivalChoice?'<span class="rival-mark" title="Antwort des Mond-Rivalen">☾</span>':''}</button>`}).join('')}</div>
-${answered?`<div class="feedback ${valid?'':'incorrect'}" aria-live="polite"><b>${fb}</b> ${esc(q.info)}</div><div class="quiz-actions"><span class="empty">${exam?'':valid&&!active.wasSkip?'+10 XP · +2 Münzen':valid?'+10 XP':''}</span><button class="primary auto-next" id="next">${active.index===active.questions.length-1?'Ergebnis anzeigen':'Nächste Frage'}</button></div>`:helpBar()}</article></section>`}
+${answered?`<div class="quiz-actions"><span class="empty">${exam?'':valid&&!active.wasSkip?'+10 XP · +2 Münzen':valid?'+10 XP':''}</span><button class="primary auto-next" id="next">${active.index===active.questions.length-1?'Ergebnis anzeigen':'Nächste Frage'}</button></div>`:helpBar()}</article></section>`}
 function startTimer(){
   clearInterval(tick);
   const timer=document.getElementById('timer'),secondsText=document.getElementById('timerSeconds');
@@ -185,9 +185,13 @@ function startTimer(){
 }
 /* Fragekarte so hoch wie möglich, aber alles bleibt ohne Scrollen sichtbar */
 function fitQuiz(){if(typeof innerWidth!=='number'||innerWidth>800)return;const sh=document.querySelector('.adventure-quiz');if(!sh||!sh.style)return;
-  sh.style.setProperty('--qmin','132px');const nav=document.querySelector('.mobile-nav'),navTop=nav?nav.getBoundingClientRect().top:innerHeight;
-  const last=sh.querySelector('#quizPanel')?.lastElementChild;if(!last)return;let bottom=last.getBoundingClientRect().bottom;
-  if(!active.answered)bottom+=78;const spare=navTop-8-bottom;let q=Math.max(96,Math.min(230,132+spare));if(active.answered&&active.qmin)q=Math.min(q,active.qmin);active.qmin=q;sh.style.setProperty('--qmin',q+'px')}
+  if(active.fit){sh.style.setProperty('--qmin',active.fit.q+'px');sh.style.setProperty('--ah',active.fit.a+'px');return}
+  sh.style.setProperty('--qmin','132px');sh.style.setProperty('--ah','50px');
+  const nav=document.querySelector('.mobile-nav'),navTop=nav&&getComputedStyle(nav).display!=='none'?nav.getBoundingClientRect().top:innerHeight;
+  const last=sh.querySelector('#quizPanel')?.lastElementChild;if(!last)return;
+  const spare=Math.max(0,navTop-10-last.getBoundingClientRect().bottom),cardExtra=Math.min(90,spare*.3),q=Math.round(132+cardExtra),a=Math.round(Math.min(130,50+(spare-cardExtra)/2));
+  sh.style.setProperty('--qmin',q+'px');sh.style.setProperty('--ah',a+'px');
+  const rest=navTop-10-last.getBoundingClientRect().bottom,a2=Math.round(Math.min(140,Math.max(50,a+rest/2)));active.fit={q,a:a2};sh.style.setProperty('--ah',a2+'px')}
 function unreveal(){active.revealing=false;try{document.querySelectorAll('[data-answer]').forEach(b=>{if(!(b.classList&&b.classList.contains&&b.classList.contains('gone')))b.disabled=false});const p=document.getElementById('quizPanel');if(p&&p.classList&&p.classList.remove)p.classList.remove('revealing');const l=document.querySelector('.countdown-label span');if(l)l.textContent='Verbleibende Zeit'}catch{}startTimer()}
 function runReveal(){if(typeof setTimeout!=='function'||reduceMotion()){unreveal();return}
   clearTimeout(revealTimer);const run=active,idx=active.index;revealTimer=setTimeout(()=>{if(page!=='quiz'||active!==run||active.index!==idx||active.answered)return;unreveal()},REVEAL_MS)}
@@ -231,7 +235,7 @@ function scheduleNext(){
   const run=active,idx=active.index;
   autoNext=setTimeout(()=>{if(page==='quiz'&&active===run&&active.answered&&active.index===idx)next()},AUTO_NEXT_MS);
 }
-function next(){if(typeof clearTimeout==='function')clearTimeout(autoNext);if(!active?.answered)return;if(active.index>=active.questions.length-1){finish();return}active.index++;active.answered=false;active.chosen=null;active.seconds=QUESTION_SECONDS;active.deadline=null;active.hidden=[];active.helpUsed=false;active.wasSkip=false;active.animDone=false;active.revealing=true;render()}
+function next(){if(typeof clearTimeout==='function')clearTimeout(autoNext);if(!active?.answered)return;if(active.index>=active.questions.length-1){finish();return}active.index++;active.answered=false;active.chosen=null;active.seconds=QUESTION_SECONDS;active.deadline=null;active.hidden=[];active.helpUsed=false;active.wasSkip=false;active.animDone=false;active.revealing=true;active.fit=null;render()}
 function finish(){
   if(active.finalized)return;active.finalized=true;
   if(active.mode==='exam'){finishExam();return}

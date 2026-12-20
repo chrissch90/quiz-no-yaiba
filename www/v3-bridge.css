@@ -107,3 +107,13 @@
 body.quiz-fit{background:linear-gradient(180deg,#081223e6,#081529f0 55%,#081325f5),url('assets/night.jpg') center 40%/cover no-repeat fixed,#081223}
 .adventure-quiz .answer{justify-content:center;text-align:center}
 @media(max-width:800px){#view[data-page="quiz"]{padding:0}.adventure-quiz .answer{justify-content:center;text-align:center}}
+/* Antworten füllen den Platz bis zur unteren Leiste, Rückmeldung steht in der Karte */
+.q-feedback-in{margin-top:10px;font-size:14px;line-height:1.35;color:#d8deea;font-family:Inter,system-ui,sans-serif;animation:scene-enter .4s var(--ease) both}
+.q-feedback-in b{display:block;margin-bottom:2px}.q-feedback-in.ok b{color:#8ce5b5}.q-feedback-in.bad b{color:#f0a3b0}
+@media(max-width:800px){
+ .adventure-quiz .answer{min-height:var(--ah,50px);font-size:clamp(15px,4.3vw,18px)}
+ .adventure-quiz .quiz-actions{margin-top:8px;min-height:48px}
+ .adventure-quiz .quiz-actions .primary{min-height:48px}
+ .adventure-quiz .help{min-height:48px}
+ .adventure-quiz .question-face .question{margin-top:4px}
+}
