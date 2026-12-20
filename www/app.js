@@ -762,6 +762,7 @@ const LIFE_ICON=on=>`<span class="life ${on?'on':''}" aria-hidden="true">息</sp
 function livesHtml(){syncLives();return Array.from({length:LIFE_MAX},(_,i)=>LIFE_ICON(i<progress.lives)).join('')}
 function updateLifePill(){
   const el=document.getElementById('lifePill');if(!el)return;
+  const on=Boolean(window.Online&&Online.isArenaPage&&Online.isArenaPage(page));el.classList.toggle('online',on);if(on){Online.fillPill(el);return}
   const t=nextLifeIn();
   el.innerHTML=`<span class="lives">${livesHtml()}</span>${progress.lives<LIFE_MAX?`<small class="life-timer">${mmss(t)}</small>`:''}`;
   el.setAttribute('aria-label',`Atem: ${progress.lives} von ${LIFE_MAX}${progress.lives<LIFE_MAX?', nächster in '+mmss(t):''}`);

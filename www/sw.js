@@ -1,5 +1,5 @@
 /* Quiz no Yaiba – Offline-Speicher. Bei jeder neuen Version VERSION erhöhen. */
-const VERSION='2.1.2';
+const VERSION='2.1.3';
 const CACHE='qny-'+VERSION;
 const FILES=['./','index.html','style.css','adventure.css','v3-bridge.css','online.css','moon-transition.css','app.js','online.js','online-config.js','moon-transition.js','questions.js','questions-castle.js','sound.js','manifest.webmanifest','assets/icon.jpg','assets/path.jpg','assets/night.jpg','assets/mist.jpg','assets/flame.jpg','assets/moon.jpg','assets/moon-temple.png','assets/intro/poster.jpg','assets/audio/moonlit-wisteria.mp3','assets/audio/trial-by-mind.mp3','assets/icons/icon-192.png','assets/icons/favicon-32.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});

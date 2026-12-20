@@ -26,7 +26,13 @@ function saveAcc(){try{localStorage.setItem(ACC_KEY,JSON.stringify(acc))}catch{}
 function ol(){if(!progress.ol||typeof progress.ol!=='object')progress.ol={lives:OL_MAX,ts:Date.now()};const o=progress.ol;
   if(o.lives>=OL_MAX){o.ts=Date.now()}else{const n=Math.floor((Date.now()-o.ts)/OL_MS);if(n>0){o.lives=Math.min(OL_MAX,o.lives+n);o.ts+=n*OL_MS;if(o.lives>=OL_MAX)o.ts=Date.now()}}return o}
 const hhmm=ms=>{const m=Math.ceil(ms/60000);return Math.floor(m/60)?Math.floor(m/60)+' Std. '+(m%60)+' Min.':m+' Min.'};
-function olHtml(){const o=ol();return Array.from({length:OL_MAX},(_,i)=>`<span class="life ${i<o.lives?'on':''}" aria-hidden="true">息</span>`).join('')}
+function olHtml(){const o=ol();return Array.from({length:OL_MAX},(_,i)=>`<span class="life ol-life ${i<o.lives?'on':''}" aria-hidden="true">息</span>`).join('')}
+const ARENA_PAGES=['arena','oduel','opick','oquiz','oturn','oresult'];
+function fillPill(el){const o=ol(),left=o.lives<OL_MAX?OL_MS-(Date.now()-o.ts):0,m=Math.ceil(left/60000);
+  el.innerHTML=`<span class="lives">${olHtml()}</span>${o.lives<OL_MAX?`<small class="life-timer">${m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' h':m+' min'}</small>`:''}`;
+  el.setAttribute('aria-label',`Online-Atem: ${o.lives} von ${OL_MAX}${o.lives<OL_MAX?', nächster in '+hhmm(left):''} – antippen zum Kaufen`)}
+function buyOl(){const o=ol();if(o.lives>=OL_MAX){toast('Dein Online-Atem ist voll.');return}if(progress.coins<OL_PRICE){toast(`1 Online-Atem kostet ${OL_PRICE} Mondmünzen – du hast ${progress.coins}.`);return}
+  askConfirm(`1 Online-Atem für ${OL_PRICE} Mondmünzen kaufen?`,'Kaufen').then(ok=>{if(!ok)return;const o=ol();progress.coins-=OL_PRICE;o.lives=Math.min(OL_MAX,o.lives+1);if(o.lives>=OL_MAX)o.ts=Date.now();save();keepScrollRender();toast('+1 Online-Atem')})}
 
 /* ---------- Duell-Daten ---------- */
 const full=a=>a.length===PER;
@@ -92,7 +98,8 @@ function loginPage(){return `<div class="page-heading"><span class="eyebrow">ONL
 
 /* ---------- Arena ---------- */
 function duelRow(d){const s=stateOf(d),m=sum(d,'me'),o=sum(d,'opp'),res=d.status==='done'?result(d):null;
-  const label=res?(res==='win'?'<b class="ol-win">Gewonnen</b>':res==='loss'?'<b class="ol-loss">Verloren</b>':'<b>Unentschieden</b>')+(d.forfeit?' (Zeit abgelaufen)':''):s.turn==='me'?`Runde ${s.r+1} von 6`:`${esc(d.opp.name)} spielt`;
+  const gain=res?REWARD[res]+m*2:0;
+  const label=res?(res==='win'?'<b class="ol-win">Gewonnen</b>':res==='loss'?'<b class="ol-loss">Verloren</b>':'<b>Unentschieden</b>')+(d.forfeit?' (Zeit abgelaufen)':'')+` · <b class="ol-gain">+${gain} 月</b>${res==='loss'?' <span class="ol-lifeloss">−1 息</span>':''}`:s.turn==='me'?`Runde ${s.r+1} von 6`:`${esc(d.opp.name)} spielt`;
   return `<button class="ol-row ${s.turn==='me'&&d.status==='active'?'mine':''}" data-oduel="${d.id}">${avIcon(d.opp.av,42)}<span class="ol-row-mid"><b>${esc(d.opp.name)}</b><small>${label} · ${ago(d.updated)}</small></span><span class="ol-score">${m} – ${o}</span><span class="ol-go" aria-hidden="true">›</span></button>`}
 function arena(){
   if(!ready())return `<div class="page-heading"><span class="eyebrow">ONLINE-ARENA</span><h1>Die Arena ist offen!</h1><p>Der Server für die Online-Duelle wird gerade eingerichtet. Schau bald wieder vorbei.</p></div>`;
@@ -101,13 +108,12 @@ function arena(){
   const o=ol(),act=S.duels.filter(d=>d.status==='active'),mine=act.filter(d=>stateOf(d).turn==='me'),wait=act.filter(d=>stateOf(d).turn!=='me'),done=S.duels.filter(d=>d.status==='done');
   const sec=(t,list,empty)=>`<section class="ol-sec"><h3>${t}</h3>${list.length?list.map(duelRow).join(''):`<p class="empty">${empty}</p>`}</section>`;
   return `<div class="page-heading"><span class="eyebrow">ONLINE-ARENA</span><h1>Arena</h1><p>${S.error==='net'?'⚠ Gerade keine Verbindung – angezeigt wird der letzte Stand.':'Fordere Freunde heraus – 6 Runden mit je 3 Fragen, ihr spielt abwechselnd.'}</p></div>
-<div class="ol-top"><article class="card ol-lives"><div><small>Online-Atem</small><div class="lives">${olHtml()}</div></div><small>${o.lives>=OL_MAX?'Voll':'+1 in '+hhmm(OL_MS-(Date.now()-o.ts))}</small></article>
-<button class="primary ol-new" id="olNew" ${act.length>=MAX_DUELS||o.lives<=0?'disabled':''}>⚔ &nbsp; Neues Duell <small>${o.lives<=0?'kein Atem':act.length+'/'+MAX_DUELS}</small></button></div>
+<button class="primary ol-new wide" id="olNew" ${act.length>=MAX_DUELS||o.lives<=0?'disabled':''}>⚔ &nbsp; Neues Duell <small>${o.lives<=0?'kein Online-Atem – oben antippen zum Kaufen':act.length+' von '+MAX_DUELS+' Duellen laufen'}</small></button>
 ${sec('Du bist dran',mine,'Gerade nichts zu tun – fordere jemanden heraus!')}${sec('Warte auf Gegner',wait,'Keine offenen Duelle.')}${sec('Beendet',done,'Noch keine beendeten Duelle.')}
 <div class="ol-grid"><article class="card"><h3>Freunde</h3><p class="empty">Dein Name in der Arena: <b class="ol-code">${esc(acc.name)}</b></p><ul class="ol-friends">${S.friends.length?S.friends.map(f=>{const st=friendStats(f.id);return `<li>${avIcon(f.av,34)}<span><b>${esc(f.name)}</b><small>${st.w} Siege · ${st.l} Niederlagen</small></span></li>`}).join(''):'<li class="empty">Noch keine Freunde – suche nach einem Benutzernamen.</li>'}</ul>
 <form id="olAdd" class="ol-add"><input class="name-input" id="olCode" placeholder="Benutzername suchen" maxlength="16"><button class="secondary" type="submit">Hinzufügen</button></form></article>
 <article class="card"><h3>So funktioniert's</h3><ul class="ol-rules"><li>Sieg <b>+${REWARD.win}</b> · Unentschieden <b>+${REWARD.draw}</b> · Niederlage <b>+${REWARD.loss}</b> Münzen, dazu 2 pro richtiger Antwort</li><li>Ein verlorenes Duell kostet 1 Online-Atem</li><li>Online-Atem: 5 Stück, +1 pro Stunde</li><li>Höchstens ${MAX_DUELS} Duelle gleichzeitig</li><li>3 Tage nicht gespielt = Niederlage</li><li>Keine Hilfen im Online-Duell</li></ul>
-<button class="secondary" id="olBuy" ${o.lives>=OL_MAX?'disabled':''}>+1 Online-Atem · ${OL_PRICE} ${COIN}</button></article></div>`}
+<p class="empty">Deinen Online-Atem siehst du in der Arena oben statt des normalen Atems – in Violett.</p><button class="secondary" id="olBuy" ${o.lives>=OL_MAX?'disabled':''}>+1 Online-Atem · ${OL_PRICE} ${COIN}</button></article></div>`}
 function friendStats(id){let w=0,l=0;for(const d of S.duels)if(d.opp.id===id&&d.status==='done'){const r=result(d);if(r==='win')w++;else if(r==='loss')l++}return{w,l}}
 
 /* ---------- Duellseite ---------- */
@@ -127,12 +133,30 @@ function duelView(){const d=curDuel();if(!d)return arena();const s=stateOf(d),m=
 function arc(r,a0,a1){const p=a=>{const t=(a-90)*Math.PI/180;return [(r*Math.cos(t)).toFixed(2),(r*Math.sin(t)).toFixed(2)]};const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M0 0L${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}Z`}
 function pickPage(){const d=curDuel(),s=stateOf(d),R=d.rounds[s.r];
   if(!R.offer)R.offer=shuffle(OCATS()).slice(0,3).map(c=>c.id);
-  const segs=R.offer.map((id,i)=>{const c=cat(id),a0=i*120,a1=a0+120,mid=(a0+60-90)*Math.PI/180,tx=(66*Math.cos(mid)).toFixed(1),ty=66*Math.sin(mid);
-    return `<g class="cw-seg" data-opick="${id}" role="button" tabindex="0" aria-label="${c.name}" style="--sc:${c.accent}"><path d="${arc(118,a0,a1)}" fill="${c.border}" stroke="#ffe9a8" stroke-width="3"/><path d="${arc(118,a0,a1)}" fill="url(#cwShine)"/><text x="${tx}" y="${(ty-4).toFixed(1)}" class="cw-icon">${c.icon}</text><text x="${tx}" y="${(ty+20).toFixed(1)}" class="cw-name">${c.name.replace('Die ','')}</text></g>`}).join('');
+  const P=(r,a)=>{const t=(a-90)*Math.PI/180;return [r*Math.cos(t),r*Math.sin(t)]};
+  const defs=R.offer.map((id,i)=>{const c=cat(id);return `<radialGradient id="cwG${i}" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(112)"><stop offset=".25" stop-color="#0d1730"/><stop offset=".62" stop-color="${c.border}"/><stop offset="1" stop-color="${c.accent}"/></radialGradient>`}).join('');
+  const arcP=(r,from,to,sweep)=>{const [x0,y0]=P(r,from),[x1,y1]=P(r,to);return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 ${sweep} ${x1.toFixed(1)} ${y1.toFixed(1)}`};
+  const segs=R.offer.map((id,i)=>{const c=cat(id),a0=i*120-60,a1=a0+120,mid=a0+60,[mx,my]=P(56,mid),low=((mid%360)+360)%360>90&&((mid%360)+360)%360<270;
+    const tp=low?arcP(101,a1-4,a0+4,0):arcP(92,a0+4,a1-4,1);
+    return `<g class="cw-seg" data-opick="${id}" role="button" tabindex="0" aria-label="${c.name}" style="--sc:${c.accent}"><path d="${arc(110,a0,a1)}" fill="url(#cwG${i})"/><path d="${arc(110,a0,a1)}" fill="url(#cwWave)" opacity=".2"/>
+<path id="cwT${i}" d="${tp}" fill="none"/><text class="cw-name"><textPath href="#cwT${i}" startOffset="50%" text-anchor="middle">${c.name.replace('Die ','').toUpperCase()}</textPath></text>
+<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="22" fill="#0b1426" stroke="#e8c67d" stroke-width="2"/><circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="18" fill="none" stroke="${c.accent}" stroke-opacity=".6" stroke-width="1"/>
+<text x="${mx.toFixed(1)}" y="${(my+1).toFixed(1)}" class="cw-icon" fill="${c.accent}">${c.icon}</text></g>`}).join('');
+  const seps=[-60,60,180].map(a=>{const [x,y]=P(110,a);return `<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="url(#cwRim)" stroke-width="3.5"/>`}).join('');
+  let studs='';for(let i=0;i<18;i++){const [x,y]=P(118,i*20+10);studs+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="url(#cwStud)"/>`}
   return `<section class="pick-wrap"><div class="db-top"><button class="ghost round-btn" data-oduel="${d.id}" aria-label="Zurück">‹</button><h1 class="db-status">Runde ${s.r+1}</h1><span></span></div>
 ${bubble(`${esc(d.opp.name)} muss danach dieselben 3 Fragen beantworten.`)}
-<article class="card cw-card"><h2>Wähle eine Kategorie</h2><svg class="cat-wheel" viewBox="-130 -130 260 260"><defs><radialGradient id="cwShine" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(120)"><stop offset=".2" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs><circle r="127" fill="#0e1528" stroke="#e8c67d" stroke-width="4"/><g class="cw-spin">${segs}</g><circle r="22" fill="#101830" stroke="#ffe9a8" stroke-width="3"/><text y="8" class="cw-hub">月</text></svg>
-<p class="empty" style="text-align:center;margin:10px 0 0">Tippe auf ein Feld</p></article></section>`}
+<h2 class="cw-title">Wähle eine Kategorie</h2>
+<div class="cw-stage"><svg class="cat-wheel" viewBox="-132 -132 264 264" aria-label="Kategorie-Rad"><defs>${defs}
+<pattern id="cwWave" width="14" height="7" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff3c4" stroke-width=".6"><path d="M0 7a7 7 0 0 1 14 0M2 7a5 5 0 0 1 10 0M4 7a3 3 0 0 1 6 0"/></g></pattern>
+<linearGradient id="cwRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".35" stop-color="#d9ab5c"/><stop offset=".6" stop-color="#8a6327"/><stop offset="1" stop-color="#f3d38c"/></linearGradient>
+<radialGradient id="cwStud" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fffbe6"/><stop offset=".5" stop-color="#e2b866"/><stop offset="1" stop-color="#7a5520"/></radialGradient>
+<clipPath id="cwHub"><circle r="25"/></clipPath></defs>
+<circle r="128" fill="none" stroke="#e8c67d" stroke-opacity=".25" stroke-width="8" class="cw-glow"/>
+<circle r="124" fill="url(#cwRim)"/><circle r="113" fill="#0b1120"/>${studs}
+<g class="cw-spin">${segs}${seps}</g><circle r="110" fill="none" stroke="#e8c67d" stroke-width="2"/>
+<circle r="30" fill="url(#cwRim)"/><circle r="26.5" fill="#0b1426"/><image href="assets/icon.jpg" x="-25" y="-25" width="50" height="50" clip-path="url(#cwHub)" preserveAspectRatio="xMidYMid slice"/></svg></div>
+<p class="cw-hint">Tippe auf ein Feld</p></section>`}
 function choose(id){const d=curDuel(),s=stateOf(d),R=d.rounds[s.r];if(R.cat||!R.offer||!R.offer.includes(id))return;
   document.querySelector('.cat-wheel')?.classList.add('chosen');document.querySelector(`.cw-seg[data-opick="${id}"]`)?.classList.add('sel');
   R.cat=id;R.chosenNow=true;R.qs=shuffle(baseData().filter(q=>q.cat===id)).slice(0,PER).map(q=>q.id);sound.effect('click');setTimeout(()=>startRound(d),800)}
@@ -232,8 +256,8 @@ async function setupPush(){const C=window.Capacitor,P=C&&C.Plugins&&C.Plugins.Pu
 const PAGES={oduel:duelView,opick:pickPage,oquiz:oquizPage,oturn:turnPage,oresult:oresultPage};
 window.Online={
   pages:PAGES,arena,teaser,ready,
-  isOnlinePage:p=>p in PAGES,
-  after(p){badge();if(p==='oduel')fitDuel();if(p==='oquiz'&&Q&&typeof fitQuiz==='function')fitQuiz(Q);try{document.body.classList.toggle('fit-page',p==='oduel');document.body.classList.toggle('quiz-fit',p==='quiz'||p==='oquiz')}catch{}},
+  isOnlinePage:p=>p in PAGES,isArenaPage:p=>ARENA_PAGES.includes(p)&&Boolean(acc)&&ready(),fillPill,
+  after(p){badge();if(typeof updateLifePill==='function')updateLifePill();if(p==='oduel')fitDuel();if(p==='oquiz'&&Q&&typeof fitQuiz==='function')fitQuiz(Q);try{document.body.classList.toggle('fit-page',p==='oduel');document.body.classList.toggle('quiz-fit',p==='quiz'||p==='oquiz')}catch{}},
   arm(p){if(p==='oquiz'&&Q){if(Q.revealing)runIntro();else if(!Q.answered)oTimer()}},
   soundPage:p=>p==='oquiz'?'quiz':p,
   answered:()=>Boolean(Q&&Q.answered),
@@ -266,7 +290,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.oanswer!==undefined){e.stopImmediatePropagation();oAnswer(+b.dataset.oanswer);return}
   if(b.id==='oNext'){e.stopImmediatePropagation();oNext();return}
   if(b.id==='olRematch'&&d){e.stopImmediatePropagation();if(S.duels.filter(x=>x.status==='active').length>=MAX_DUELS){toast('Du hast schon 3 laufende Duelle.');return}if(ol().lives<=0){toast('Kein Online-Atem mehr – warte oder kaufe einen im Laden der Arena.');return}startDuel(d.opp.id);return}
-  if(b.id==='olBuy'){e.stopImmediatePropagation();if(progress.coins<OL_PRICE){toast(`Du brauchst ${OL_PRICE} Mondmünzen.`);return}askConfirm(`1 Online-Atem für ${OL_PRICE} Mondmünzen kaufen?`,'Kaufen').then(ok=>{if(!ok)return;const o=ol();progress.coins-=OL_PRICE;o.lives=Math.min(OL_MAX,o.lives+1);if(o.lives>=OL_MAX)o.ts=Date.now();save();keepScrollRender();toast('+1 Online-Atem')});return}
+  if(b.id==='olBuy'||(b.id==='lifePill'&&ARENA_PAGES.includes(page))){e.stopImmediatePropagation();if(page==='oquiz')return;buyOl();return}
 },true);
 document.addEventListener('keydown',e=>{const seg=e.target.closest&&e.target.closest('[data-opick]');if(seg&&(e.key==='Enter'||e.key===' ')){e.preventDefault();choose(seg.dataset.opick)}});
 document.addEventListener('submit',async e=>{

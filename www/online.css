@@ -99,3 +99,21 @@ body.fit-page footer{display:none}
 .online-duel-card{margin-top:16px}
 .oq .question-face{min-height:var(--qmin,180px)}
 .oq .flip .back{display:flex;flex-direction:column;justify-content:center;align-items:center}
+
+/* Kategorie-Rad frei stehend im Mondrad-Stil */
+.cw-title{font:600 clamp(24px,6.5vw,30px) Georgia,serif;color:#ffdfa0;text-align:center;margin:10px 0 4px;text-shadow:0 2px 12px #000a}
+.cw-stage{position:relative;display:grid;place-items:center;margin:4px auto 0}
+.cw-stage:before{content:"";position:absolute;inset:6% 6%;border-radius:50%;background:radial-gradient(circle,#7edbd030,#c8a9ff18 45%,transparent 70%);filter:blur(10px)}
+.pick-wrap .cat-wheel{position:relative;width:min(92vw,360px);display:block;filter:drop-shadow(0 14px 26px #000a)}
+.cat-wheel .cw-icon{font:700 26px Georgia,serif;text-anchor:middle;dominant-baseline:middle}
+.cat-wheel .cw-name{font:800 11px system-ui,sans-serif;fill:#fff3dc;letter-spacing:1.4px;paint-order:stroke;stroke:#0b1426;stroke-width:3px;stroke-linejoin:round}
+.cat-wheel .cw-glow{animation:cwGlow 2.6s ease-in-out infinite}
+@keyframes cwGlow{50%{stroke-opacity:.5}}
+.cw-hint{text-align:center;color:#c1cdde;margin:10px 0 0}
+@media(prefers-reduced-motion:reduce){.cat-wheel .cw-glow{animation:none}}
+
+/* Online-Atem oben in Violett, beendete Duelle mit Gewinn */
+.stat-pill.life-pill.online{border-color:#a98be3a0;background:#2b2250;color:#e4d6ff}
+.life.ol-life.on{background:radial-gradient(circle at 35% 30%,#efe2ff,#b495f0 55%,#7a55b8);color:#2a1650;border-color:#e4d6ff;box-shadow:0 0 8px #b495f066}
+.ol-new.wide{width:100%;flex-direction:row;gap:10px;margin:4px 0 8px;padding:14px}.ol-new.wide small{opacity:.75}
+.ol-gain{color:#ffdfa0}.ol-lifeloss{color:#c8a9ff;font-weight:700}

@@ -2,7 +2,7 @@
 
 Inoffizielles, nicht kommerzielles Dämonenjäger-Fanquiz – als Android-App mit automatischen Updates.
 
-**Version 2.1.2**
+**Version 2.1.3**
 
 ## So funktioniert es
 
