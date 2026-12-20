@@ -3,9 +3,11 @@
 ## Freischaltung
 Ausbildung (10 Runden, alle 6 Kategorien, 3 Duellsiege gegen den Mond-Rivalen) + Station 2 + Abschlussprüfung (4 von 5, 3 Versuche pro Tag).
 
-## Anmeldung & Freunde
-- Supabase Auth: E-Mail + Passwort, bleibt angemeldet
-- Kämpfername + Freundescode (z. B. MOND-4821), gegenseitig eintragen
+## Anmeldung & Freunde (geändert 20.12.: keine echte Anmeldung)
+- Nur Benutzername, keine E-Mail, kein Passwort, keine weiteren Daten
+- Technisch: anonyme Supabase-Anmeldung (Gerät bekommt eine unsichtbare Kennung), Benutzername eindeutig (Groß-/Kleinschreibung egal), Prüfung „schon vergeben“ beim Tippen
+- 3–16 Zeichen: Buchstaben, Zahlen, Leerzeichen, - und _; später nicht änderbar
+- Freunde werden über ihren Benutzernamen gesucht und hinzugefügt (kein Freundescode)
 
 ## Ablauf (wie Quizduell)
 - 6 Runden × 3 Fragen, asynchron
