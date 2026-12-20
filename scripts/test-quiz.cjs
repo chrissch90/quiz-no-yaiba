@@ -92,7 +92,8 @@ console.log('Münzen, 50/50, Überspringen, Ausbildung, Prüfung (3 Versuche/Tag
 
 // --- Atem (Leben) ---
 evalApp("resetProgress()");
-assert.equal(evalApp('progress.lives'),3);
+assert.equal(evalApp('progress.lives'),5);
+evalApp("progress.lives=3");
 evalApp("start('category','demons')");
 elapse(15000);                                         // Zeit abgelaufen
 assert.equal(evalApp('progress.lives'),2);
@@ -120,7 +121,7 @@ assert.equal(evalApp("progress.lives"),1);
 evalApp("progress.xp=760;progress.lives=1");
 evalApp("start('category','story')");for(let i=0;i<5;i++)answerCorrect();
 assert.equal(evalApp('active.rankUp'),true);           // Rangaufstieg füllt Atem auf
-assert.equal(evalApp('progress.lives'),3);
+assert.equal(evalApp('progress.lives'),5);
 console.log('Atem: Zeitablauf, schlechte Runde, Sperre, Nachfüllen, Kauf, Prüfung, Rangaufstieg passed');
 // --- Jede Seite muss fehlerfrei aufgebaut werden ---
 for(const pg of ['home','map','categories','duel','achievements','profile','shop','wheel','arena']){evalApp(`goTo('${pg}')`);assert.ok(node('#view').innerHTML.length>200,pg)}

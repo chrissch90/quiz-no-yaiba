@@ -144,3 +144,9 @@ input.slide:checked::after{transform:translateX(22px);background:#ffdfa0}
 input.slide:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
 .castle-card h3 span{color:#ff9db4;font-family:Georgia,serif}
 .castle-card.locked{opacity:.75}
+
+/* Blütenregen bei Gewinnen (statt Konfetti) */
+.petal-rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2147483100}
+.petal-rain i{position:absolute;top:-6vh;border-radius:76% 18% 72% 21%;box-shadow:0 0 6px #c8a9ff55;animation-name:petal-fall,petal-sway;animation-timing-function:cubic-bezier(.3,.2,.4,1),ease-in-out;animation-iteration-count:1,infinite;animation-direction:normal,alternate;animation-fill-mode:both,none}
+@keyframes petal-fall{0%{transform:translate3d(0,0,0) rotate(var(--r0))}100%{transform:translate3d(var(--dx),112vh,0) rotate(var(--r1))}}
+@keyframes petal-sway{from{margin-left:calc(var(--sway) * -1)}to{margin-left:var(--sway)}}
