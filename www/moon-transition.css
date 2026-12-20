@@ -1,0 +1,108 @@
+/* Quiz no Yaiba · Mondschleier · self-contained visual module */
+.qny-moon-veil {
+  --qny-cover: 585ms;
+  --qny-hold: 85ms;
+  --qny-reveal: 930ms;
+  --qny-total: calc(var(--qny-cover) + var(--qny-hold) + var(--qny-reveal));
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: grid; place-items: center; overflow: hidden;
+  isolation: isolate; contain: layout paint style;
+  background: #081223; opacity: 0;
+  touch-action: none; user-select: none;
+  pointer-events: auto;
+}
+.qny-moon-veil[hidden] { display: none !important; }
+.qny-moon-veil, .qny-moon-veil * { box-sizing: border-box; }
+.qny-moon-veil::before {
+  content: ""; position: absolute; inset: -4%;
+  background: linear-gradient(180deg,#071222b0,#09172988 45%,#081223dc),
+              url("assets/path.jpg") center 48% / cover no-repeat;
+  opacity: .8; transform: scale(1.025); z-index: -3;
+}
+.qny-moon-veil::after {
+  content: ""; position: absolute; inset: 0; z-index: -2;
+  background: radial-gradient(ellipse at 50% 49%, #459b9b30 0%, #0c19365c 35%, #081223db 92%);
+}
+.qny-moon-fog {
+  position: absolute; inset: -20%; z-index: -1;
+  background: radial-gradient(ellipse at 30% 65%, #a9afb73b 0%, transparent 35%),
+              radial-gradient(ellipse at 70% 40%, #a6a2dd2c 0%, transparent 35%),
+              linear-gradient(120deg, transparent 30%, #a3d8d326 47%, #f6db9d35 51%, #acd1d51f 55%, transparent 71%);
+  filter: blur(20px);
+}
+.qny-moon-crest {
+  width: clamp(146px, 42vw, 224px); aspect-ratio: 1;
+  position: relative; display: grid; place-items: center;
+  opacity: 0; transform: scale(.94);
+  filter: drop-shadow(0 10px 24px #020913b3);
+}
+.qny-moon-crest::before {
+  content: ""; position: absolute; inset: -20%;
+  background: radial-gradient(circle, #4bc7c31c 20%, #7fa8e821 34%, transparent 65%);
+}
+.qny-moon-ring {
+  position: absolute; border-radius: 50%; inset: 1%;
+  border: 1px solid #d5ba8382; box-shadow: 0 0 18px #d5ba832b, inset 0 0 12px #61dacb19;
+}
+.qny-moon-ring::before, .qny-moon-ring::after {
+  content: ""; position: absolute; inset: 4%; border-radius: 50%;
+  border: 1px solid #aeb8bf55; transform: rotate(-35deg);
+  border-top: 2px solid #f8dca0; border-bottom: 2px solid #6daeb0;
+  border-left-color: transparent; border-right-color: transparent;
+}
+.qny-moon-ring::after { inset: -5%; transform: rotate(77deg); opacity: .55; border-width: 1px; }
+.qny-moon-orbit { position: absolute; inset: 8%; border: 1px solid #c9ad6f68; border-radius: 50%; }
+.qny-moon-orbit::before, .qny-moon-orbit::after {
+  content: "✦"; position: absolute; color: #ffdfa0; font: 16px/1 Georgia,serif;
+  top: 50%; transform: translate(-50%,-50%); left: 0;
+  text-shadow: 0 0 8px #f1c96e;
+}
+.qny-moon-orbit::after { left: 100%; }
+.qny-moon-emblem {
+  width: 75%; aspect-ratio: 1; border-radius: 50%; position: relative; display: block;
+  object-fit: cover; border: 2px solid #f0cd89; outline: 1px solid #997a4a; outline-offset: 4px;
+  box-shadow: 0 0 24px #63d3c750, 0 6px 24px #000b;
+}
+.qny-moon-crown {
+  position:absolute; top:-11%; left:50%; transform:translateX(-50%);
+  color:#e7c78c; font: 24px/1 Georgia,serif; text-shadow:0 0 12px #e6ca82a0;
+}
+.qny-moon-petals { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.qny-moon-petal {
+  position:absolute; left:var(--x); top:var(--y); width:var(--w); height:calc(var(--w) * 1.45);
+  border-radius: 76% 18% 72% 21%; opacity:0;
+  background: linear-gradient(165deg,#ead8f6c9,#c8a9ff99 46%,#776b9b38);
+  box-shadow: 0 0 5px #c8a9ff30;
+  transform: translate3d(-12px,-12px,0) rotate(var(--r));
+}
+.qny-moon-veil.is-active .qny-moon-fog { animation: qny-moon-drift var(--qny-total) cubic-bezier(.36,.1,.25,1) both; }
+.qny-moon-veil.is-active .qny-moon-ring { animation: qny-moon-orbit var(--qny-total) cubic-bezier(.22,.72,.24,1) both; }
+.qny-moon-veil.is-active .qny-moon-crest { animation: qny-moon-emerge var(--qny-total) cubic-bezier(.22,.72,.24,1) both; }
+.qny-moon-veil.is-active .qny-moon-petal { animation: qny-moon-petal var(--qny-total) cubic-bezier(.23,.45,.28,1) both; }
+@keyframes qny-moon-drift {
+  from { transform: translate3d(-12%,-2%,0) rotate(-8deg); opacity:.15; }
+  45% { opacity:1; }
+  to { transform: translate3d(12%,2%,0) rotate(-3deg); opacity:.1; }
+}
+@keyframes qny-moon-orbit { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+@keyframes qny-moon-emerge {
+  0%,8% { opacity:0; transform:scale(.92); }
+  33%,51% { opacity:1; transform:scale(1); }
+  100% { opacity:0; transform:scale(1.035); }
+}
+@keyframes qny-moon-petal {
+  0%,6% { opacity:0; transform:translate3d(-18px,-23px,0) rotate(var(--r)); }
+  31%,58% { opacity:var(--o); }
+  100% { opacity:0; transform:translate3d(53px,58px,0) rotate(calc(var(--r) + 35deg)); }
+}
+/* Pause existing card/answer reveal until veil is fully gone. */
+html.qny-moon-running #view .revealing .question-rotator,
+html.qny-moon-running #view .revealing .answers,
+html.qny-moon-running #view .revealing .countdown-wrap,
+html.qny-moon-running #view .victory-emblem {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qny-moon-veil { display:none !important; }
+  .qny-moon-veil * { animation:none !important; }
+}
