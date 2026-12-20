@@ -303,3 +303,8 @@ footer{color:#8a8fa6}
 @media(max-width:800px){.stack>.arena-teaser{grid-column:1/-1}.hero-wheel{top:10px;right:10px;width:66px}.hero-wheel svg{width:60px;height:63px}}
 @media(prefers-reduced-motion:reduce){.hero-wheel .hw-disc,.hero-wheel.free .hw-badge{animation:none}}
 .hw-badge{top:auto;bottom:16px;right:-8px}.hero-wheel svg{width:74px;height:78px}@media(max-width:800px){.hero-wheel svg{width:64px;height:67px}}
+.hw-badge.new{background:linear-gradient(180deg,#ffe9a8,#d9a958);border-color:#fff6d8;color:#2a1c08;box-shadow:0 0 14px #e8c67d99;animation:hwPulse 1.4s ease-in-out infinite}
+.hero-wheel.new{animation:hwAppear .8s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes hwAppear{from{opacity:0;transform:scale(.3) rotate(-90deg)}}
+.unlock-note{color:#ffe3a2!important;font-family:Georgia,serif;font-weight:700;margin:-6px 0 16px}
+@media(prefers-reduced-motion:reduce){.hero-wheel.new,.hw-badge.new{animation:none}}

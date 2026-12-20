@@ -125,6 +125,16 @@ console.log('Atem: Zeitablauf, schlechte Runde, Sperre, Nachfüllen, Kauf, Prüf
 for(const pg of ['home','map','categories','duel','achievements','profile','shop','wheel','arena']){evalApp(`goTo('${pg}')`);assert.ok(node('#view').innerHTML.length>200,pg)}
 evalApp("progress.exam.passed=true");evalApp("goTo('arena')");assert.match(node('#view').innerHTML,/Arena ist offen/);
 console.log('Alle Seiten bauen sich fehlerfrei auf passed');
+evalApp("resetProgress()");
+assert.equal(evalApp('wheelUnlocked()'),false);
+evalApp("goTo('home')");assert.doesNotMatch(node('#view').innerHTML,/hero-wheel/);
+evalApp("goTo('wheel')");assert.match(node('#view').innerHTML,/Noch verschlossen/);
+for(let r=0;r<2;r++){evalApp("start('category','details')");for(let i=0;i<5;i++)answerCorrect()}
+assert.equal(evalApp('wheelUnlocked()'),true);
+assert.equal(evalApp('active.wheelUnlockedNow'),true);
+evalApp("goTo('home')");assert.match(node('#view').innerHTML,/Neu!/);
+evalApp("goTo('wheel')");assert.equal(evalApp('progress.wheelNew'),false);
+console.log('Glücksrad erst nach 2 Runden freigeschaltet passed');
 const audioEvents=[];
 class FakeAudio{constructor(url){this.url=url;this.paused=true;audioEvents.push(this)}pause(){this.paused=true}play(){this.paused=false;return Promise.resolve()}}
 const soundEnv=vm.createContext({window:{},document:{getElementById:node},Audio:FakeAudio,localStorage:{getItem:k=>state.storage.get(k)||null,setItem:(k,v)=>state.storage.set(k,v)}});

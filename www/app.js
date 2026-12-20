@@ -63,7 +63,7 @@ const badges=[
 ];
 function achievementPage(){return `<div class="page-heading"><span class="eyebrow">DEINE SAMMLUNG</span><h1>Erfolge</h1><p>${badges.filter(b=>b[3]()).length} von ${badges.length} Abzeichen freigeschaltet. Jedes Abzeichen ist ein echtes Ziel – manche brauchen Wochen.</p></div><div class="achievement-grid">${badges.map(b=>{const [cur,goal]=b[4](),done=b[3]();return `<article class="card achievement ${done?'':'locked'}"><div class="achievement-symbol">${b[0]}</div><b>${b[1]}</b><small>${b[2]}</small><div class="progress"><i style="width:${cur/goal*100}%"></i></div><small>${done?'✓ Freigeschaltet':cur+' / '+goal}</small></article>`}).join('')}</div>`}
 function profilePage(){return `<div class="page-heading"><span class="eyebrow">DEIN PROFIL</span><h1>Mein Trainingsweg</h1><p>Deine Fortschritte und deine Figur werden auf diesem Gerät gespeichert.</p></div><div class="profile-grid"><div class="pstack">${charCard()}</div><div class="pstack"><article class="card"><div class="av-title"><h3>Figur gestalten</h3><button class="secondary small" id="avRandom">⟳ Zufällig</button></div>${avatarEditor()}</article><article class="card"><h3>Dein Spielername</h3><form id="nameForm"><label for="name" class="form-label">Name</label><input id="name" class="name-input" value="${esc(progress.name)}" maxlength="24" required><button class="primary" type="submit">Speichern</button></form></article><article class="card"><h3>Letzte Missionen</h3>${progress.history.length?`<ul class="history-list">${progress.history.slice(0,8).map(h=>`<li><span>${esc(h.label)}</span><b>${h.score}/5</b></li>`).join('')}</ul>`:'<p class="empty">Du hast noch keine Quizrunde abgeschlossen.</p>'}<p class="empty">Trefferquote: ${progress.total?Math.round(progress.correct/progress.total*100):0}%</p><button class="danger" id="reset">Fortschritt zurücksetzen</button></article></div></div>`}
-function render(){clearInterval(tick);document.querySelectorAll('[data-nav]').forEach(x=>{x.classList.toggle('active',x.dataset.nav===page);if(x.matches('nav button')){if(x.dataset.nav===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')}});const fn={home,map:mapPage,shop:shopPage,wheel:wheelPage,arena:arenaPage,categories:categoryPage,duel:duelPage,achievements:achievementPage,profile:profilePage,quiz:quizPage,result:resultPage};view.innerHTML=fn[page]();updateHeader();sound.sync(page,Boolean(active?.answered));if(page==='quiz'&&!active.answered)startTimer();window.scrollTo({top:0,behavior:'instant'});if(page==='map'&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>document.getElementById('mapFigure')?.scrollIntoView({block:'center',behavior:'instant'}))}
+function render(){clearInterval(tick);document.querySelectorAll('[data-nav]').forEach(x=>{x.classList.toggle('active',x.dataset.nav===page);if(x.matches('nav button')){if(x.dataset.nav===page)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')}});document.querySelectorAll('.nav[data-nav="wheel"]').forEach(b=>{b.hidden=!wheelUnlocked()});const fn={home,map:mapPage,shop:shopPage,wheel:wheelPage,arena:arenaPage,categories:categoryPage,duel:duelPage,achievements:achievementPage,profile:profilePage,quiz:quizPage,result:resultPage};view.innerHTML=fn[page]();updateHeader();sound.sync(page,Boolean(active?.answered));if(page==='quiz'&&!active.answered)startTimer();window.scrollTo({top:0,behavior:'instant'});if(page==='map'&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>document.getElementById('mapFigure')?.scrollIntoView({block:'center',behavior:'instant'}))}
 function askConfirm(msg,yes){return new Promise(resolve=>{if(document.querySelector('.confirm-overlay'))return resolve(false);const o=document.createElement('div');o.className='confirm-overlay';o.innerHTML=`<div class="card confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmText"><p id="confirmText">${esc(msg)}</p><div class="result-actions"><button class="secondary" data-confirm="no">Abbrechen</button><button class="primary" data-confirm="yes">${esc(yes||'Ja')}</button></div></div>`;const done=ok=>{o.remove();document.removeEventListener('keydown',key,true);resolve(ok)};const key=e=>{if(e.key==='Escape'){e.preventDefault();done(false)}};o.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-confirm]');if(b)done(b.dataset.confirm==='yes');else if(e.target===o)done(false)});document.addEventListener('keydown',key,true);document.body.appendChild(o);o.querySelector('[data-confirm="no"]').focus()})}
 function navigate(p){if(page==='quiz'){askConfirm('Möchtest du die aktuelle Runde wirklich verlassen?','Verlassen').then(ok=>{if(ok)goTo(p)});return}goTo(p)}
 function goTo(p){clearInterval(tick);if(typeof clearTimeout==='function')clearTimeout(autoNext);active=null;page=p;render()}
@@ -176,12 +176,14 @@ function finish(){
   active.rewards=rw;active.earned=rw.reduce((a,r)=>a+r.xp,0);active.coins=rw.reduce((a,r)=>a+r.coins,0);
   progress.coins+=active.coins;progress.xp+=active.earned;progress.rounds++;progress.correct+=s;progress.total+=5;
   if(s===5)progress.perfect++;if(duelWin)progress.wins++;
+  active.wheelUnlockedNow=progress.rounds===WHEEL_UNLOCK_ROUNDS;if(active.wheelUnlockedNow)progress.wheelNew=true;
   active.roundLifeLost=false;if(s<3&&LIFE_MODES.includes(active.mode)){active.roundLifeLost=loseLife();if(active.roundLifeLost)active.livesLost=(active.livesLost||0)+1}
   active.rankUp=rankIndex()>rankBefore;if(active.rankUp)gainLives(LIFE_MAX);
   if(active.mode==='category'&&active.category&&!progress.catsPlayed.includes(active.category))progress.catsPlayed.push(active.category);
   progress.history.unshift({label:active.mode==='duel'?'Quiz-Duell':active.mode==='daily'?'Tagesmission':active.category?cat(active.category).name:'Gemischtes Quiz',score:s});progress.history=progress.history.slice(0,10);
   save();page='result';sound.effect('finish');render();
   if(active.rankUp&&typeof setTimeout==='function')setTimeout(()=>toast(`✦ Rangaufstieg: ${ranks[rankIndex()].name}! Atem voll aufgefüllt.`),600);
+  if(active.wheelUnlockedNow&&typeof setTimeout==='function')setTimeout(()=>toast('☸ Glücksrad freigeschaltet! Du findest es oben im Dojo.'),active.rankUp?3200:600);
 }
 function examState(){if(!progress.exam||typeof progress.exam!=='object')progress.exam={passed:false,day:'',fails:0};const e=progress.exam;if(e.day!==today()){e.day=today();e.fails=0}return e}
 function trainingReqs(){return [
@@ -203,7 +205,7 @@ function resultPage(){
   const lines=(active.rewards||[]).map(r=>`<li><span>${r.label}</span><b>${r.xp?'+'+r.xp+' XP':''}${r.xp&&r.coins?' · ':''}${r.coins?'+'+r.coins+' 月':''}</b></li>`).join('');
   const lost=active.livesLost||0;
   const lifeNote=lost?`<p class="life-note">${livesHtml()}<span>−${lost} Atem${active.roundLifeLost?' (weniger als 3 richtig)':''}</span></p>`:'';
-  return `<section class="card result"><div class="result-icon">${icon}</div><h1>${title}</h1><p>${active.mode==='duel'?'Du '+sc+' : '+active.rival+' Mond-Rivale. ':''}${sc===0?'Diesmal gab es keine Belohnung – beim nächsten Mal klappt es!':'Jede Runde bringt dich deinem nächsten Rang näher.'}</p><div class="result-score"><div><b>${sc}/5</b><small>Richtig</small></div><div><b>+${active.earned}</b><small>XP erhalten</small></div><div class="coin-score"><b>+${active.coins||0}</b><small>Mondmünzen</small></div></div>${lines?`<ul class="reward-list">${lines}</ul>`:''}${lifeNote}<div class="result-actions"><button class="primary result-next" data-nav="${active.mode==='duel'?'duel':'home'}">Weiter &nbsp;›</button></div></section>`
+  return `<section class="card result"><div class="result-icon">${icon}</div><h1>${title}</h1><p>${active.mode==='duel'?'Du '+sc+' : '+active.rival+' Mond-Rivale. ':''}${sc===0?'Diesmal gab es keine Belohnung – beim nächsten Mal klappt es!':'Jede Runde bringt dich deinem nächsten Rang näher.'}</p><div class="result-score"><div><b>${sc}/5</b><small>Richtig</small></div><div><b>+${active.earned}</b><small>XP erhalten</small></div><div class="coin-score"><b>+${active.coins||0}</b><small>Mondmünzen</small></div></div>${lines?`<ul class="reward-list">${lines}</ul>`:''}${lifeNote}${active.wheelUnlockedNow?'<p class="unlock-note">☸ Neu freigeschaltet: das Glücksrad!</p>':''}<div class="result-actions"><button class="primary result-next" data-nav="${active.mode==='duel'?'duel':'home'}">Weiter &nbsp;›</button></div></section>`
 }
 function gateSVG(open,cls=''){
   return `<svg class="gate-svg ${open?'open':'closed'} ${cls}" viewBox="0 0 200 170" role="img" aria-label="${open?'Geöffnetes Tor zur Online-Arena':'Versiegeltes Tor zur Online-Arena'}">
@@ -568,6 +570,8 @@ const wheelLabel=s=>s.t==='l'?(s.v>=3?'Atem voll aufgefüllt':'+1 Atem'):s.t==='
 const WAVE_DEFS=`<pattern id="wWave" width="16" height="8" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff3c4" stroke-width=".7"><path d="M0 8a8 8 0 0 1 16 0M2 8a6 6 0 0 1 12 0M4 8a4 4 0 0 1 8 0M6 8a2 2 0 0 1 4 0"/></g></pattern>
 <pattern id="wWaveGold" width="10" height="5" patternUnits="userSpaceOnUse"><g fill="none" stroke="#e8c67d" stroke-width=".55"><path d="M0 5a5 5 0 0 1 10 0M1.6 5a3.4 3.4 0 0 1 6.8 0M3.2 5a1.8 1.8 0 0 1 3.6 0"/></g></pattern>`;
 function wheelPage(){
+  if(!wheelUnlocked()){const n=WHEEL_UNLOCK_ROUNDS-progress.rounds;return `<div class="page-heading"><span class="eyebrow">GLÜCKSRAD</span><h1>Noch verschlossen</h1><p>Das Glücksrad wird freigeschaltet, sobald du ${WHEEL_UNLOCK_ROUNDS} Quizrunden gespielt hast. Noch ${n} ${n===1?'Runde':'Runden'}!</p></div><button class="primary" data-start="mixed">▶ &nbsp; Quiz starten</button>`}
+  if(progress.wheelNew){progress.wheelNew=false;save()}
   const w=wheelState(),cur=Math.min(w.spins,4),sel=wheelPreview===null?cur:wheelPreview,t=WHEEL[sel],segs=wheelLayout(sel),done=w.spins>=5;
   const nW=segs.filter(s=>s.t==='n').reduce((a,s)=>a+s.w,0);
   const groups={};segs.forEach(s=>{const k=s.t+(s.v||'');(groups[k]=groups[k]||{s,w:0,col:s.col}).w+=s.w});
@@ -689,7 +693,7 @@ function noLivesDialog(){
   if(typeof document.createElement!=='function'||document.querySelector('.confirm-overlay'))return;
   const o=document.createElement('div');o.className='confirm-overlay';
   const draw=()=>{const t=nextLifeIn(),can1=progress.coins>=LIFE_PRICE.one;
-    o.innerHTML=`<div class="card confirm-box nolife" role="alertdialog" aria-modal="true" aria-labelledby="nlTitle"><div class="nolife-icons">${livesHtml()}</div><p id="nlTitle">Außer Atem!</p><small class="empty">Auch Dämonenjäger brauchen eine Pause.<br>Nächster Atem in <b>${mmss(t)}</b>.</small><div class="nolife-actions"><button class="primary" data-life="one" ${can1?'':'disabled'}>Atem kaufen · ${COIN} ${LIFE_PRICE.one}</button><button class="secondary" data-life="wheel">☸ Zum Glücksrad</button><button class="secondary" data-life="close">Warten</button></div></div>`};
+    o.innerHTML=`<div class="card confirm-box nolife" role="alertdialog" aria-modal="true" aria-labelledby="nlTitle"><div class="nolife-icons">${livesHtml()}</div><p id="nlTitle">Außer Atem!</p><small class="empty">Auch Dämonenjäger brauchen eine Pause.<br>Nächster Atem in <b>${mmss(t)}</b>.</small><div class="nolife-actions"><button class="primary" data-life="one" ${can1?'':'disabled'}>Atem kaufen · ${COIN} ${LIFE_PRICE.one}</button>${wheelUnlocked()?'<button class="secondary" data-life="wheel">☸ Zum Glücksrad</button>':''}<button class="secondary" data-life="close">Warten</button></div></div>`};
   draw();const iv=setInterval(()=>{if(!document.body.contains(o)){clearInterval(iv);return}syncLives();if(progress.lives>0){clearInterval(iv);o.remove();save();toast('息 Du hast wieder Atem!');return}draw()},1000);
   o.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-life]');if(!b&&e.target!==o)return;const k=b?b.dataset.life:'close';
     if(k==='one'){if(buyLife('one')){clearInterval(iv);o.remove()}return}
@@ -707,11 +711,14 @@ function lifeShopCard(){
 <div class="life-buy"><button class="secondary" data-buylife="one" ${full||progress.coins<LIFE_PRICE.one?'disabled':''}>+1 Atem · ${COIN} ${LIFE_PRICE.one}</button><button class="secondary" data-buylife="full" ${full||progress.coins<LIFE_PRICE.full?'disabled':''}>Atem voll · ${COIN} ${LIFE_PRICE.full}</button></div></article>`;
 }
 
+const WHEEL_UNLOCK_ROUNDS=2;
+function wheelUnlocked(){return progress.rounds>=WHEEL_UNLOCK_ROUNDS}
 function heroWheel(){
+  if(!wheelUnlocked())return '';
   const w=wheelState(),free=w.spins===0,left=5-w.spins,cols=['url(#mwGold)','url(#mwTeal)','url(#mwNavy)','url(#mwGold)','url(#mwTeal)','url(#mwNavy)','url(#mwGold)','url(#mwNavy)'];
   const seg=(i)=>{const a0=i*45,a1=a0+45,p=a=>{const t=(a-90)*Math.PI/180;return [(40*Math.cos(t)).toFixed(2),(40*Math.sin(t)).toFixed(2)]},[x0,y0]=p(a0),[x1,y1]=p(a1);return `<path d="M0 0L${x0} ${y0}A40 40 0 0 1 ${x1} ${y1}Z" fill="${cols[i]}" stroke="#c99a4f" stroke-width="1"/>`};
   let studs='';for(let i=0;i<8;i++){const a=(i*45+22.5)*Math.PI/180;studs+=`<circle cx="${(43.5*Math.sin(a)).toFixed(2)}" cy="${(-43.5*Math.cos(a)).toFixed(2)}" r="1.8" fill="#fff3c4"/>`}
-  return `<button class="hero-wheel ${free?'free':''}" data-nav="wheel" aria-label="Glücksrad${free?', kostenloser Dreh verfügbar':left>0?`, noch ${left} Drehs heute`:''}">
+  return `<button class="hero-wheel ${free?'free':''} ${progress.wheelNew?'new':''}" data-nav="wheel" aria-label="Glücksrad${free?', kostenloser Dreh verfügbar':left>0?`, noch ${left} Drehs heute`:''}">
 <svg viewBox="-52 -58 104 110" aria-hidden="true"><defs>
 <radialGradient id="mwGold" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#fff0c2"/><stop offset="1" stop-color="#b7883f"/></radialGradient>
 <radialGradient id="mwTeal" cx=".5" cy=".9" r=".95"><stop offset="0" stop-color="#2fb9a0"/><stop offset="1" stop-color="#0b4e46"/></radialGradient>
@@ -721,6 +728,6 @@ function heroWheel(){
 <g class="hw-disc">${[0,1,2,3,4,5,6,7].map(seg).join('')}</g>${studs}
 <circle r="12" fill="url(#mwRim)"/><circle r="9.5" fill="#0b1120"/><text y="4.5" text-anchor="middle" font-size="12" font-family="Georgia,serif" fill="#ffe3a2">月</text>
 <path d="M0 -40L-7 -54L0 -51L7 -54Z" fill="url(#mwRim)" stroke="#5a3d14" stroke-width=".8"/></svg>
-${free?'<span class="hw-badge">Gratis</span>':left>0?`<span class="hw-badge count">${left}</span>`:''}<small>Glücksrad</small></button>`;
+${progress.wheelNew?'<span class="hw-badge new">Neu!</span>':free?'<span class="hw-badge">Gratis</span>':left>0?`<span class="hw-badge count">${left}</span>`:''}<small>Glücksrad</small></button>`;
 }
 render();
