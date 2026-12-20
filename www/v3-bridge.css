@@ -117,3 +117,11 @@ body.quiz-fit{background:linear-gradient(180deg,#081223e6,#081529f0 55%,#081325f
  .adventure-quiz .help{min-height:48px}
  .adventure-quiz .question-face .question{margin-top:4px}
 }
+
+/* Dezente Hintergründe: Fragekarte mit Weltbild, Antworten mit Wellenmuster */
+#view[data-page="quiz"] .adventure-quiz .question-face{background:linear-gradient(160deg,#16283fe0,#0d1830ec 60%,#0a1326f2),var(--qart,url(assets/path.jpg)) center 45%/cover no-repeat}
+.adventure-quiz .question-face .question{text-shadow:0 2px 10px #000c}
+.adventure-quiz .question-label{text-shadow:0 1px 6px #000}
+.adventure-quiz .answer:not(.correct):not(.wrong){background:radial-gradient(ellipse at 50% 120%,#d4b47a14,transparent 60%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cg fill='none' stroke='%23e8c67d' stroke-opacity='.10' stroke-width='1'%3E%3Cpath d='M0 14a14 14 0 0 1 28 0M4 14a10 10 0 0 1 20 0M8 14a6 6 0 0 1 12 0'/%3E%3Cpath d='M-14 7a14 14 0 0 1 28 0M14 7a14 14 0 0 1 28 0'/%3E%3C/g%3E%3C/svg%3E") 0 0/28px 14px,linear-gradient(160deg,#203a55,#0f1d34)}
+.adventure-quiz .answer:not(.correct):not(.wrong):hover{background-color:#24425f}
+.adventure-quiz .answer span{text-shadow:0 1px 4px #000a}
