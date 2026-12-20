@@ -18,6 +18,13 @@
 <link rel="stylesheet" href="moon-transition.css">
 </head>
 <body>
+<div id="intro" class="intro" hidden aria-label="Startfilm – tippen zum Überspringen"><video id="introVideo" muted playsinline preload="auto" poster="assets/intro/poster.jpg"></video><span class="intro-skip">Tippen zum Überspringen</span></div>
+<script>/* Startfilm: einmal pro App-Start, nicht bei jedem Neuladen innerhalb der Sitzung */
+(function(){var el=document.getElementById('intro'),v=document.getElementById('introVideo');var seen=false;try{seen=sessionStorage.getItem('qny-intro')==='1';sessionStorage.setItem('qny-intro','1')}catch(e){}
+if(seen||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){el.remove();return}
+el.hidden=false;var done=false;function end(){if(done)return;done=true;el.classList.add('out');setTimeout(function(){el.remove()},650)}
+v.src='assets/intro/intro.mp4';v.addEventListener('ended',end);v.addEventListener('error',end);el.addEventListener('click',end);
+var p=v.play();if(p&&p.catch)p.catch(function(){setTimeout(end,1200)});setTimeout(end,7000)})();</script>
 <div id="app">
 <aside class="sidebar">
   <button class="brand" data-nav="home" aria-label="Startseite"><span class="brand-mark"><img src="assets/icon.jpg" alt=""></span><span><b>QUIZ NO YAIBA</b><small>DÄMONENJÄGER-QUIZ</small></span></button>
