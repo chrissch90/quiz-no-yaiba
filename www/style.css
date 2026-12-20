@@ -210,3 +210,19 @@
 @media(prefers-reduced-motion:reduce){.wheel-scene .wheel-wrap.spinning .bulb{animation:none}}
 .wheel-scene:after{background:radial-gradient(ellipse 70% 45% at 50% 58%,#0b1120d9 0%,#0b1120b3 55%,#0b112033 100%),linear-gradient(180deg,#0b112040 0%,#0b112000 30%,#0b1120cc 88%,#0b1120 100%)}
 .wheel-scene:before{background-position:62% 22%;background-size:auto 115%}
+/* V8.1: Glücksrad passt auf einen Bildschirm, Atem-Anzeige immer sichtbar */
+.stat-pill.life-pill .lives{display:inline-flex}
+.wheel-scene{padding:14px 12px 16px;display:flex;flex-direction:column}
+.wheel-head{flex-wrap:nowrap;align-items:center}
+.wheel-head h1{font-size:clamp(28px,8vw,40px)}
+.wheel-head p{font-size:13px;margin-top:3px}
+.wheel-pills{flex-direction:column;align-items:flex-end;gap:5px;flex-wrap:nowrap}
+.wpill{font-size:13px;padding:4px 10px;gap:4px}.wpill-ic{font-size:15px}.wpill.xp svg{width:12px;height:15px}
+.wtiers{gap:5px;margin:10px 0 4px}
+.wtier{padding:6px 1px 11px;border-radius:10px;background-size:18px 9px,auto}
+.wtier span{font-size:11px}.wtier b{font-size:14px}
+.wtier-label{font-size:11px;margin-bottom:2px}.wtier-label span{font-size:13px}
+.wheel-scene .wheel-wrap{width:min(100%,max(240px,calc(100svh - 440px)));margin:0 auto}
+.wheel-cta{min-height:54px;margin:8px auto 4px;font-size:clamp(19px,5.5vw,24px)}
+.wheel-page-odds{margin-top:14px}
+@media(min-width:801px){.wheel-scene .wheel-wrap{width:min(100%,max(300px,calc(100svh - 360px)))}}

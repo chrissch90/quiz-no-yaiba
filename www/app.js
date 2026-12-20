@@ -599,10 +599,10 @@ function wheelPage(){
 <g transform="translate(0 117)">${[0,1,2,3,4].map(k=>`<circle cx="${(Math.cos(k*1.2566-1.57)*4).toFixed(2)}" cy="${(Math.sin(k*1.2566-1.57)*4).toFixed(2)}" r="3.2" fill="url(#gRim)"/>`).join('')}<circle r="2" fill="#7a5520"/></g>
 </svg></div>
 ${btn}
-<article class="card odds wodds"><h3>Stufe ${sel+1} · ${t.cost?t.cost+' Mondmünzen':'kostenlos'}</h3><p class="empty">Niete: ${nW} % · Gewinn: ${100-nW} %</p>
+</section>
+<article class="card odds wodds wheel-page-odds"><h3>Stufe ${sel+1} · ${t.cost?t.cost+' Mondmünzen':'kostenlos'}</h3><p class="empty">Niete: ${nW} % · Gewinn: ${100-nW} %</p>
 <div class="odds-bar">${segs.map(s=>`<i style="width:${s.w}%;background:${s.col}"></i>`).join('')}</div>
 <div class="odds-list">${g.map(x=>`<div class="odds-item"><i style="background:${x.col}"></i><span>${wheelLabel(x.s)}</span><b>${x.w} %</b></div>`).join('')}</div></article>
-</section>
 <div class="overlay-res" id="wheelResult" hidden><div class="wres" id="wres" role="dialog" aria-modal="true" aria-labelledby="wresTitle"><div class="big" id="wresIcon"></div><h3 id="wresTitle"></h3><p id="wresText"></p><button class="primary" id="wheelOk">Weiter</button></div></div>`;
 }
 function spinWheel(){
