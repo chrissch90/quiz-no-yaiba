@@ -11,6 +11,24 @@ function b64url(data: ArrayBuffer | string) {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 let cached: { token: string; exp: number } | null = null;
+// Beim Einfügen am Handy werden aus "\n" im Schlüssel oft echte Zeilenumbrüche – die werden hier repariert.
+function parseKey(raw: string) {
+  try { return JSON.parse(raw); } catch (_) { /* weiter unten reparieren */ }
+  let out = "", inStr = false, esc = false;
+  for (const ch of raw.trim()) {
+    if (inStr) {
+      if (esc) { esc = false; out += ch; continue; }
+      if (ch === "\\") { esc = true; out += ch; continue; }
+      if (ch === '"') { inStr = false; out += ch; continue; }
+      if (ch === "\n") { out += "\\n"; continue; }
+      if (ch === "\r") continue;
+      if (ch === "\t") { out += "\\t"; continue; }
+      out += ch;
+    } else { if (ch === '"') inStr = true; out += ch; }
+  }
+  return JSON.parse(out);
+}
+
 async function accessToken(sa: { client_email: string; private_key: string }) {
   if (cached && cached.exp > Date.now() + 60000) return cached.token;
   const now = Math.floor(Date.now() / 1000);
@@ -33,7 +51,7 @@ async function send(sa: any, token: string, title: string, body: string, duel: s
     method: "POST", headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
     body: JSON.stringify({ message: { token, notification: { title, body }, data: { duel }, android: { priority: "high", notification: { sound: "default", tag: "duel-" + duel } } } }),
   });
-  return r.status;
+  return r.ok ? r.status : `${r.status} ${(await r.text()).slice(0, 200)}`;
 }
 const turnOf = (r: any[]) => { for (let i = 0; i < 6; i++) { const o = r[i], ch = i % 2 === 0 ? 1 : 2, ot = 3 - ch;
   if (!o.cat) return ch; if ((o["a" + ch] || []).length < 3) return ch; if ((o["a" + ot] || []).length < 3) return ot; } return 0; };
@@ -43,14 +61,14 @@ Deno.serve(async (req) => {
   try {
     const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
     if (!raw) return new Response("no FCM_SERVICE_ACCOUNT", { status: 200 });
-    const sa = JSON.parse(raw);
+    const sa = parseKey(raw);
     const { duel } = await req.json();
     const { data: info } = await SB.rpc("qny_push_info", { p_duel: duel });
     const d = info?.duel, ps = info?.players;
     if (!d) return new Response("no duel", { status: 200 });
     if (Date.now() - Date.parse(d.updated_at) > 120000) return new Response("stale", { status: 200 });
     const P1 = ps?.find((p: any) => p.id === d.p1), P2 = ps?.find((p: any) => p.id === d.p2);
-    const sent: number[] = [];
+    const sent: (number | string)[] = [];
     if (d.status === "active") {
       const t = turnOf(d.rounds), who = t === 1 ? P1 : P2, other = t === 1 ? P2 : P1;
       const r = d.rounds.findIndex((o: any) => !(o.cat && (o.a1 || []).length >= 3 && (o.a2 || []).length >= 3));
