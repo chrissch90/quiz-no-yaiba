@@ -798,3 +798,10 @@ function heroWheel(){
   return `<button class="wheel-launch ${free?'free-wheel':''} ${progress.wheelNew?'is-new':''}" id="openWheel" data-nav="wheel" aria-label="Mondrad öffnen${free?', heute einmal kostenlos':left>0?`, noch ${left} Drehungen heute`:''}"><span class="wheel-launch-ring"><img src="assets/icon.jpg" alt=""></span><span class="wheel-launch-label">Mondrad</span>${progress.wheelNew?'<span class="free-dot new">Neu!</span>':free?'<span class="free-dot">Frei</span>':left>0?`<span class="free-dot count">${left}</span>`:''}</button>`;
 }
 render();
+/* Musik gleich beim Start: in der Android-App klappt das sofort, im Browser beim ersten Antippen irgendwo */
+(function(){
+  const go=()=>{sound.unlock();sound.resume(page,Boolean(active?.answered))};
+  try{if(window.Capacitor||!(navigator.userActivation&&!navigator.userActivation.hasBeenActive))go()}catch{}
+  const first=e=>{if(e&&e.target&&e.target.closest&&e.target.closest('#soundToggle'))return;go();['pointerdown','touchstart','keydown'].forEach(t=>document.removeEventListener(t,first,true))};
+  ['pointerdown','touchstart','keydown'].forEach(t=>document.addEventListener(t,first,{capture:true,passive:true}));
+})();
