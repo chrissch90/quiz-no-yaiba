@@ -186,4 +186,4 @@ for(const a of audioEvents)assert.ok(fs.statSync(path.join(root,a.url)).size>500
 console.log('Audio: click-to-play, context switch, feedback volume, mute, unmute, assets passed');
 evalApp("progress.exam={passed:false,day:'',fails:0};delete progress.arenaKey");assert.equal(evalApp('arenaOpen()'),false);
 evalApp("progress.arenaKey=true");assert.equal(evalApp('arenaOpen()'),true);evalApp("delete progress.arenaKey");
-console.log('Geheimwort Mickey öffnet nur das Online-Tor passed');
+console.log('Geheimwort Micky öffnet nur das Online-Tor passed');
