@@ -316,7 +316,7 @@ function gateSVG(open,cls=''){
 <rect x="90" y="24" width="20" height="16" fill="#1a2539" stroke="#e8c67d"/><text x="100" y="36" text-anchor="middle" font-size="10" font-family="Georgia,serif" fill="#ffe3a2">闘</text></svg>`;
 }
 function arenaPage(){
-  const e=examState(),open=e.passed,reqs=trainingReqs(),done=reqsDone();
+  const e=examState(),open=arenaOpen(),reqs=trainingReqs(),done=reqsDone();
   if(open&&window.Online)return Online.arena();
   if(open)return `<div class="page-heading"><span class="eyebrow">ONLINE-ARENA</span><h1>Die Arena ist offen!</h1><p>Du hast die Abschlussprüfung bestanden. Hier trittst du bald gegen andere Dämonenjäger an – zum Beispiel gegen Papa.</p></div>
 <article class="card arena-card open"><div class="gate-wrap">${gateSVG(true)}</div><h3>Online-Duelle kommen bald</h3><p class="empty">Duelle wie bei Quizduell: 6 Runden mit je 3 Fragen, abwechselnd spielen, Kategorie wählen. Dieser Bereich wird mit dem nächsten großen Update freigeschaltet.</p></article>`;

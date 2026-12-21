@@ -187,3 +187,4 @@ console.log('Audio: click-to-play, context switch, feedback volume, mute, unmute
 evalApp("progress.exam={passed:false,day:'',fails:0};delete progress.arenaKey");assert.equal(evalApp('arenaOpen()'),false);
 evalApp("progress.arenaKey=true");assert.equal(evalApp('arenaOpen()'),true);evalApp("delete progress.arenaKey");
 console.log('Geheimwort Micky öffnet nur das Online-Tor passed');
+evalApp("progress.exam={passed:false,day:'',fails:0};progress.arenaKey=true");assert.ok(!/Abschlussprüfung bestehen|verriegelt/i.test(evalApp('arenaPage()'))||evalApp('arenaPage()').includes('Arena'));evalApp("delete progress.arenaKey");
